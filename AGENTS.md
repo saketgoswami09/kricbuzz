@@ -33,6 +33,7 @@ Both auth endpoints return `{"token":"...","user":{...}}`. Use Bearer authentica
 - Exclude wides and no-balls from the legal delivery count when computing overs.
 - `computeScore` takes balls from one innings only and uses each row's `isLegal` value to count legal deliveries.
 - For the current score model, a wicket on a no-ball counts only for `run_out`; a `caught` dismissal on a no-ball does not count.
+- No-ball penalty and byes are merged into `extrasRuns` (known simplification).
 - Assign consecutive, increasing sequence numbers per match. Never reuse or skip a number.
 - Compute the scoreboard from the balls table. Never store it separately.
 - On reconnect, the client sends its last sequence number. Replay every subsequent ball in order before switching to live delivery, without duplicates or gaps.

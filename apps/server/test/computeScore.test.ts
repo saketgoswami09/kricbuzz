@@ -94,4 +94,26 @@ describe("computeScore", () => {
     const sevenBalls = [...fourBalls, ball({ runsBat: 1 }), ball(), ball()];
     expect(computeScore(sevenBalls).runRate).toBe(6.86);
   });
+
+  it("matches the hand-computed innings", () => {
+    const balls = [
+      ball({ runsBat: 1 }),
+      ball({ runsBat: 4 }),
+      ball({ extrasType: "wide", extrasRuns: 1, isLegal: false }),
+      ball(),
+      ball({ isWicket: true, wicketType: "caught" }),
+      ball({ runsBat: 2 }),
+      ball({ runsBat: 6 }),
+      ball({ extrasType: "no_ball", extrasRuns: 1, runsBat: 1, isLegal: false }),
+      ball({ runsBat: 1 })
+    ];
+
+    expect(computeScore(balls)).toEqual({
+      runs: 17,
+      legalBalls: 7,
+      overs: "1.1",
+      wickets: 1,
+      runRate: 14.57
+    });
+  });
 });

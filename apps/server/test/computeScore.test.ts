@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeScore } from "../src/computeScore.js";
-
-type BallRow = {
-  runsBat: number;
-  extrasType: "none" | "wide" | "no_ball" | "bye" | "leg_bye";
-  extrasRuns: number;
-  isLegal: boolean;
-  isWicket: boolean;
-  wicketType: string | null;
-};
+import type { BallRow } from "../src/types.js";
 
 const ball = (values: Partial<BallRow> = {}): BallRow => ({
   runsBat: 0,
@@ -55,6 +47,13 @@ describe("computeScore", () => {
       ball({ isWicket: true, wicketType: "caught" })
     ]);
     expect(score).toMatchObject({ runs: 2, wickets: 2, legalBalls: 1 });
+  });
+
+  it("counts a flagged wicket on a legal ball even without a wicket type", () => {
+    // A missing wicketType does not erase an explicitly flagged legal-ball wicket.
+    expect(computeScore([
+      ball({ isWicket: true, wicketType: null })
+    ])).toMatchObject({ wickets: 1, legalBalls: 1 });
   });
 
   it("counts stumped and run-out on wides while keeping those balls illegal", () => {

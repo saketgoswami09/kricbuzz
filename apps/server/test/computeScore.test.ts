@@ -63,6 +63,12 @@ describe("computeScore", () => {
     ])).toMatchObject({ runs: 2, wickets: 2, legalBalls: 0, overs: "0.0", runRate: 0 });
   });
 
+  it("does not count hit_wicket on a wide", () => {
+    expect(computeScore([
+      ball({ extrasType: "wide", extrasRuns: 1, isLegal: false, isWicket: true, wicketType: "hit_wicket" })
+    ])).toMatchObject({ runs: 1, wickets: 0, legalBalls: 0 });
+  });
+
   it("includes byes on a no-ball in extrasRuns and keeps the ball illegal", () => {
     // A compound no-ball + byes delivery uses the primary extrasType no_ball;
     // extrasRuns contains the no-ball penalty and the byes together.

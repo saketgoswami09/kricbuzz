@@ -33,11 +33,13 @@ describe("balls table", () => {
       wicketType: null
     };
 
+    let inserted = false;
     try {
       await db.insert(balls).values(row);
-      await expect(db.insert(balls).values(row)).rejects.toMatchObject({ code: "23505" });
+      inserted = true;
+      await expect(db.insert(balls).values(row)).rejects.toMatchObject({ cause: { code: "23505" } });
     } finally {
-      await db.delete(balls).where(eq(balls.matchId, matchId));
+      if (inserted) await db.delete(balls).where(eq(balls.matchId, matchId));
     }
   });
 });

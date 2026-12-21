@@ -1,8 +1,6 @@
-export type BallRow = {
-  runsBat: number;
-  extrasType: "none" | "wide" | "no_ball" | "bye" | "leg_bye";
-  extrasRuns: number;
-  isLegal: boolean;
-  isWicket: boolean;
-  wicketType: string | null;
-};
+import type { balls } from "./schema.js";
+
+export type BallRow = Pick<
+  typeof balls.$inferSelect,
+  "runsBat" | "extrasType" | "extrasRuns" | "isLegal" | "isWicket" | "wicketType"
+>;

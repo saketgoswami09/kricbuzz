@@ -14,6 +14,13 @@ export const wicketTypeEnum = pgEnum("wicket_type", [
   "caught", "bowled", "lbw", "run_out", "stumped", "hit_wicket"
 ]);
 
+export const matches = pgTable("matches", {
+  id: text("id").primaryKey(),
+  status: text("status").notNull(),
+  currentInnings: integer("current_innings").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
+});
+
 export const balls = pgTable("balls", {
   id: serial("id").primaryKey(),
   matchId: text("match_id").notNull(),

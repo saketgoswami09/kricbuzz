@@ -54,4 +54,37 @@ describe("generateBall", () => {
     };
     expect(play(27)).toEqual(play(27));
   });
+
+  it("produces a balanced distribution over 600 legal balls for several seeds", () => {
+    for (const seed of [1, 42, 2026]) {
+      let state = createInitialState();
+      const rng = createSeededRng(seed);
+      const categories: string[] = [];
+      let legal = 0;
+      while (legal < 600) {
+        const next = generateBall(state, rng);
+        const ball = next.ball;
+        categories.push(ball.extrasType === "wide" || ball.extrasType === "no_ball"
+          ? ball.extrasType
+          : ball.isWicket ? "wicket" : String(ball.runsBat));
+        if (ball.isLegal) legal++;
+        state = next.state;
+      }
+
+      const counts = new Map<string, number>();
+      for (const category of categories) counts.set(category, (counts.get(category) ?? 0) + 1);
+      for (const category of ["0", "1", "2", "4", "6", "wicket", "wide", "no_ball"]) {
+        expect(counts.get(category) ?? 0, `seed ${seed}: ${category}`).toBeGreaterThan(0);
+        expect((counts.get(category) ?? 0) / categories.length, `seed ${seed}: ${category} share`).toBeLessThan(0.5);
+      }
+      expect((counts.get("0") ?? 0) / categories.length).toBeGreaterThanOrEqual(0.25);
+      expect((counts.get("0") ?? 0) / categories.length).toBeLessThanOrEqual(0.5);
+      expect((counts.get("6") ?? 0) / categories.length).toBeLessThan(0.1);
+
+      const observedSame = categories.slice(1).filter((category, i) => category === categories[i]).length
+        / (categories.length - 1);
+      const expectedSame = [...counts.values()].reduce((sum, count) => sum + (count / categories.length) ** 2, 0);
+      expect(Math.abs(observedSame - expectedSame), `seed ${seed}: adjacent outcome correlation`).toBeLessThan(0.08);
+    }
+  });
 });

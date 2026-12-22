@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { balls, matches } from "../src/schema.js";
+import { createInitialState, createSeededRng, generateBall } from "../src/simulator.js";
 import { createSimulatorRunner } from "../src/simulatorRunner.js";
 
 const pool = new Pool({
@@ -37,6 +38,27 @@ describe("simulator runner", () => {
       const saved = await db.select({ runsBat: balls.runsBat, extrasRuns: balls.extrasRuns })
         .from(balls).where(eq(balls.matchId, matchId));
       expect(new Set(saved.map((row) => row.runsBat + row.extrasRuns)).size).toBeGreaterThan(1);
+    } finally {
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
+
+  it("follows one seeded stream across a runner restart", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    const seed = 42;
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+    try {
+      let runner = createSimulatorRunner(pool, { matchId, seed });
+      let state = createInitialState();
+      const rng = createSeededRng(seed);
+      for (let i = 0; i < 60; i++) {
+        if (i === 30) runner = createSimulatorRunner(pool, { matchId, seed });
+        const actual = await runner.tick();
+        const expected = generateBall(state, rng);
+        expect(actual.ball).toEqual(expected.ball);
+        state = expected.state;
+      }
     } finally {
       await db.delete(balls).where(eq(balls.matchId, matchId));
       await db.delete(matches).where(eq(matches.id, matchId));

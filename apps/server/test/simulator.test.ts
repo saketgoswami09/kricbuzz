@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { createInitialState, createSeededRng, generateBall } from "../src/simulator.js";
+
+describe("generateBall", () => {
+  it("never assigns more than six legal balls to an over", () => {
+    let state = createInitialState();
+    const rng = createSeededRng(42);
+    for (let i = 0; i < 1000; i++) {
+      const next = generateBall(state, rng);
+      expect(next.ball.ballInOver).toBeGreaterThanOrEqual(1);
+      expect(next.ball.ballInOver).toBeLessThanOrEqual(6);
+      expect(next.ball.ballInOver).toBe((state.legalBalls % 6) + 1);
+      state = next.state;
+    }
+  });
+
+  it("keeps a wide on the next legal ball number without advancing the over", () => {
+    const state = { ...createInitialState(), legalBalls: 5 };
+    const next = generateBall(state, () => 0.96);
+    expect(next.ball).toMatchObject({ over: 0, ballInOver: 6, isLegal: false, extrasType: "wide" });
+    expect(next.state.legalBalls).toBe(5);
+    expect(generateBall(next.state, () => 0).ball.ballInOver).toBe(6);
+  });
+
+  it("ends innings one at exactly ten wickets", () => {
+    const next = generateBall({ ...createInitialState(), wickets: 9 }, () => 0.93);
+    expect(next.ball).toMatchObject({ innings: 1, isWicket: true });
+    expect(next.state).toMatchObject({ innings: 2, wickets: 0, legalBalls: 0, target: 1 });
+  });
+
+  it("ends innings one at exactly twenty overs", () => {
+    const next = generateBall({ ...createInitialState(), legalBalls: 119 }, () => 0);
+    expect(next.ball).toMatchObject({ innings: 1, over: 19, ballInOver: 6, isLegal: true });
+    expect(next.state).toMatchObject({ innings: 2, legalBalls: 0, target: 1 });
+  });
+
+  it("ends a chase at the target and restarts after innings two", () => {
+    const next = generateBall({ ...createInitialState(), innings: 2, target: 1 }, () => 0.4);
+    expect(next.ball).toMatchObject({ innings: 2, runsBat: 1 });
+    expect(next.state).toEqual(createInitialState());
+  });
+
+  it("produces the same match from the same seed", () => {
+    const play = (seed: number) => {
+      let state = createInitialState();
+      const rng = createSeededRng(seed);
+      const balls = [];
+      for (let i = 0; i < 250; i++) {
+        const next = generateBall(state, rng);
+        balls.push(next.ball);
+        state = next.state;
+      }
+      return balls;
+    };
+    expect(play(27)).toEqual(play(27));
+  });
+});

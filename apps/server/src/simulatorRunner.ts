@@ -30,7 +30,7 @@ export function createSimulatorRunner(pool: Pool, options: { matchId?: string; s
           for (const ball of saved) state = advanceState(state, ball);
         }
 
-        const next = generateBall(state, createSeededRng(seed ^ seq));
+        const next = generateBall(state, createSeededRng(seed ^ Math.imul(seq, 0x9e3779b9)));
         await tx.insert(balls).values({ matchId, seq, ...next.ball });
         await tx.update(matches).set({ currentInnings: next.state.innings }).where(eq(matches.id, matchId));
         return { seq, ball: next.ball, state: next.state };

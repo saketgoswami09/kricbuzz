@@ -7,7 +7,8 @@
     "typecheck": "tsc --project tsconfig.json",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "simulate": "tsx src/runSimulator.ts"
+    "simulate": "tsx src/runSimulator.ts",
+    "db:reset-demo": "tsx src/runResetDemo.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

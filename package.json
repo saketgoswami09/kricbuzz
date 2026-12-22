@@ -4,6 +4,7 @@
   "workspaces": ["apps/server", "apps/web"],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:reset-demo": "npm run db:reset-demo --workspace @krikbuzz/server"
   }
 }

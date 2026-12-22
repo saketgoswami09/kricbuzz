@@ -20,7 +20,7 @@ Ask before changing this contract. Match-scoped HTTP routes below use the prefix
 | `GET /api/matches` | List matches. |
 | `GET …/balls?since=<seq>` | Return `{"balls":[...]}` containing every ball after `seq`. |
 | `WS /ws?matchId=<id>&since=<seq>` | Send each ball as JSON with `"type":"ball"` and integer `seq`. |
-| `POST …/predictions` | Accept `{innings,over,bucket}`. Allowed buckets are `"0-5"`, `"6-10"`, and `"11+"`. |
+| `POST …/predictions` | Accept `{innings,over,bucket}`. `over` is 0-indexed (first over is `0`). Allowed buckets are `"0-5"`, `"6-10"`, and `"11+"`. |
 | `GET …/leaderboard` | Return the match leaderboard. |
 | `POST …/chat` | Accept `{text}`. Limit to five messages per ten seconds. Return HTTP 422 for abusive text. |
 | `POST …/ask` | Accept `{question}` and return `{"answer":"..."}`. |
@@ -31,6 +31,7 @@ Both auth endpoints return `{"token":"...","user":{...}}`. Use Bearer authentica
 ## Match Invariants
 
 - Exclude wides and no-balls from the legal delivery count when computing overs.
+- Store `balls.over` as 0-indexed in the database; the first over is `0`. The predictions API also accepts a 0-indexed `over`, as chosen by the user.
 - `computeScore` takes balls from one innings only and uses each row's `isLegal` value to count legal deliveries.
 - For the current score model, a wicket on a no-ball counts only for `run_out`; a `caught` dismissal on a no-ball does not count.
 - `hit_wicket` on a wide is not counted (simplification).

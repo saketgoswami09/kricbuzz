@@ -3,6 +3,7 @@
   "private": true,
   "workspaces": ["apps/server", "apps/web"],
   "scripts": {
+    "dev": "npm run dev --workspace @krikbuzz/web",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db:reset-demo": "npm run db:reset-demo --workspace @krikbuzz/server"

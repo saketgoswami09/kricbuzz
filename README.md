@@ -15,6 +15,7 @@ Use npm from the repository root:
 - `npm test` — run both workspaces' tests.
 - `npm run typecheck` — typecheck both workspaces.
 - `npm run dev` — start the web development server.
+- `npm run simulate` — start the demo match simulator runner.
 - `npm run db:reset-demo` — reset the local demo match after starting PostgreSQL.
 
 The `src` and `test` directories are placeholders. No API, simulator, persistence, or UI features are implemented yet. See `AGENTS.md` for the contract and match invariants.

@@ -20,11 +20,16 @@ export function createInitialState(): SimulatorState {
   return { innings: 1, legalBalls: 0, wickets: 0, runs: 0, target: null };
 }
 
-export function createSeededRng(seed: number): Rng {
-  let value = seed >>> 0;
+export function createSeededRng(seed: number, draws = 0): Rng {
+  // Mulberry32 advances by a fixed increment, so a runner can resume at the
+  // next draw after a restart without generating all earlier outcomes again.
+  let value = (seed + Math.imul(draws, 0x6d2b79f5)) >>> 0;
   return () => {
-    value = (Math.imul(1664525, value) + 1013904223) >>> 0;
-    return value / 2 ** 32;
+    value = (value + 0x6d2b79f5) >>> 0;
+    let mixed = value;
+    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
+    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
   };
 }
 

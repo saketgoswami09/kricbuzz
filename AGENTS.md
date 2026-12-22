@@ -6,6 +6,8 @@ Krikbuzz Live is a real-time cricket match centre. Keep match `demo` live contin
 
 ## Stack
 
+Package manager: npm. Use only this.
+
 Use Node.js, TypeScript, Express, and native `ws` for the server. Socket.IO is excluded. Use PostgreSQL with Drizzle for persistence and Redis for pub/sub and rate limiting. Build the client with React, Vite, and Tailwind. Test with Vitest and Supertest.
 
 ## API Contract

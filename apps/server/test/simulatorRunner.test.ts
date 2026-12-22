@@ -27,4 +27,19 @@ describe("simulator runner", () => {
       await db.delete(matches).where(eq(matches.id, matchId));
     }
   });
+
+  it("persists varied outcomes across ticks", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+    try {
+      const runner = createSimulatorRunner(pool, { matchId, seed: 7 });
+      for (let i = 0; i < 20; i++) await runner.tick();
+      const saved = await db.select({ runsBat: balls.runsBat, extrasRuns: balls.extrasRuns })
+        .from(balls).where(eq(balls.matchId, matchId));
+      expect(new Set(saved.map((row) => row.runsBat + row.extrasRuns)).size).toBeGreaterThan(1);
+    } finally {
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
 });

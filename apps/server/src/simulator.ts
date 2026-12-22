@@ -1,0 +1,81 @@
+import type { balls } from "./schema.js";
+
+export type SimulatorState = {
+  innings: 1 | 2;
+  legalBalls: number;
+  wickets: number;
+  runs: number;
+  target: number | null;
+};
+
+export type GeneratedBall = Pick<
+  typeof balls.$inferInsert,
+  "innings" | "over" | "ballInOver" | "batter" | "bowler" |
+  "runsBat" | "extrasType" | "extrasRuns" | "isLegal" | "isWicket" | "wicketType"
+>;
+
+export type Rng = () => number;
+
+export function createInitialState(): SimulatorState {
+  return { innings: 1, legalBalls: 0, wickets: 0, runs: 0, target: null };
+}
+
+export function createSeededRng(seed: number): Rng {
+  let value = seed >>> 0;
+  return () => {
+    value = (Math.imul(1664525, value) + 1013904223) >>> 0;
+    return value / 2 ** 32;
+  };
+}
+
+export function advanceState(state: SimulatorState, ball: GeneratedBall): SimulatorState {
+  const legalBalls = state.legalBalls + Number(ball.isLegal);
+  const wickets = state.wickets + Number(ball.isWicket);
+  const runs = state.runs + ball.runsBat + ball.extrasRuns;
+
+  if (wickets >= 10 || legalBalls >= 120 || (state.innings === 2 && runs >= (state.target ?? Infinity))) {
+    return state.innings === 1
+      ? { innings: 2, legalBalls: 0, wickets: 0, runs: 0, target: runs + 1 }
+      : createInitialState();
+  }
+
+  return { ...state, legalBalls, wickets, runs };
+}
+
+export function generateBall(state: SimulatorState, rng: Rng): { ball: GeneratedBall; state: SimulatorState } {
+  const roll = rng();
+  const over = Math.floor(state.legalBalls / 6);
+  const ball: GeneratedBall = {
+    innings: state.innings,
+    over,
+    ballInOver: (state.legalBalls % 6) + 1,
+    batter: `Demo Batter ${state.wickets + 1}`,
+    bowler: `Demo Bowler ${(over % 5) + 1}`,
+    runsBat: 0,
+    extrasType: "none",
+    extrasRuns: 0,
+    isLegal: true,
+    isWicket: false,
+    wicketType: null
+  };
+
+  if (roll < 0.30) ball.runsBat = 0;
+  else if (roll < 0.57) ball.runsBat = 1;
+  else if (roll < 0.76) ball.runsBat = 2;
+  else if (roll < 0.88) ball.runsBat = 4;
+  else if (roll < 0.92) ball.runsBat = 6;
+  else if (roll < 0.95) {
+    ball.isWicket = true;
+    ball.wicketType = "caught";
+  } else if (roll < 0.98) {
+    ball.extrasType = "wide";
+    ball.extrasRuns = 1;
+    ball.isLegal = false;
+  } else {
+    ball.extrasType = "no_ball";
+    ball.extrasRuns = 1;
+    ball.isLegal = false;
+  }
+
+  return { ball, state: advanceState(state, ball) };
+}

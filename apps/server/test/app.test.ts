@@ -91,18 +91,29 @@ describe("read-only match API", () => {
     });
   });
 
-  it("does not combine innings from previous simulator loops", async () => {
+  it("reads only the last contiguous innings before a legacy runner has resumed", async () => {
     await db.insert(balls).values([
       ball(1, { innings: 1, runsBat: 6 }), ball(2, { runsBat: 6 }),
       ball(3, { innings: 1, runsBat: 4 }), ball(4, { runsBat: 2 })
     ]);
+    expect((await matchFromApi()).score.runs).toBe(2);
+    await db.update(matches).set({ currentInnings: 1 }).where(eq(matches.id, matchId));
+    expect((await matchFromApi()).score).toEqual(zeroScore);
+  });
+
+  it("uses only the active innings across cycles and starts the next one empty", async () => {
+    await db.insert(balls).values([
+      ball(1, { innings: 1, runsBat: 6 }), ball(2, { runsBat: 6 }),
+      ball(3, { innings: 3, runsBat: 4 }), ball(4, { innings: 4, runsBat: 2 })
+    ]);
+    await db.update(matches).set({ currentInnings: 4 }).where(eq(matches.id, matchId));
     expect((await matchFromApi()).score).toEqual({
       runs: 2, wickets: 0, legalBalls: 1, overs: "0.1", runRate: 12
     });
     // The runner advances currentInnings before the next innings' first ball.
-    await db.update(matches).set({ currentInnings: 1 }).where(eq(matches.id, matchId));
+    await db.update(matches).set({ currentInnings: 5 }).where(eq(matches.id, matchId));
     expect((await matchFromApi()).score).toEqual(zeroScore);
-    await db.insert(balls).values(ball(5, { innings: 1, runsBat: 1 }));
+    await db.insert(balls).values(ball(5, { innings: 5, runsBat: 1 }));
     expect((await matchFromApi()).score.runs).toBe(1);
   });
 

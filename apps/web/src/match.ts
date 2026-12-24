@@ -1,5 +1,5 @@
 import { computeScore, type Score } from "../../server/src/computeScore";
-import { advanceState } from "../../server/src/simulator";
+import { advanceState, isChase } from "../../server/src/simulator";
 import type { balls, matches } from "../../server/src/schema";
 
 type JsonRow<T> = Omit<T, "createdAt"> & { createdAt: string };
@@ -17,11 +17,11 @@ function inningsStart(history: readonly Ball[], end: number) {
 function afterDelivery(history: readonly Ball[], start: number) {
   const last = history.at(-1)!;
   const before = computeScore(history.slice(start, -1));
-  const target = last.innings === 2 && start > 0
+  const target = isChase(last.innings) && start > 0
     ? computeScore(history.slice(inningsStart(history, start), start)).runs + 1
     : null;
   return advanceState({
-    innings: last.innings === 2 ? 2 : 1, target,
+    innings: last.innings, target,
     runs: before.runs, wickets: before.wickets, legalBalls: before.legalBalls
   }, { ...last, isWicket: computeScore([last]).wickets === 1 }).innings;
 }

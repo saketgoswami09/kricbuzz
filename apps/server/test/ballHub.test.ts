@@ -73,7 +73,7 @@ function connect(since = 0, endpoint = url, id = matchId) {
 
 function ball(seq: number, id = matchId): typeof balls.$inferInsert {
   return {
-    matchId: id, seq, innings: Math.floor((seq - 1) / 120) % 2 + 1,
+    matchId: id, seq, innings: Math.floor((seq - 1) / 120) + 1,
     over: Math.floor((seq - 1) / 6) % 20, ballInOver: (seq - 1) % 6 + 1, batter: "A", bowler: "B",
     runsBat: 1, extrasType: "none", extrasRuns: 0, isLegal: true, isWicket: false
   };

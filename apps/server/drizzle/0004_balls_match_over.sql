@@ -1,0 +1,1 @@
+CREATE INDEX "balls_match_over_idx" ON "balls" USING btree ("match_id","innings","over","seq");

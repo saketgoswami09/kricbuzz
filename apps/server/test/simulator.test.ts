@@ -34,10 +34,32 @@ describe("generateBall", () => {
     expect(next.state).toMatchObject({ innings: 2, legalBalls: 0, target: 1 });
   });
 
-  it("ends a chase at the target and restarts after innings two", () => {
+  it("starts the next cycle at innings three and resets the over and target", () => {
     const next = generateBall({ ...createInitialState(), innings: 2, target: 1 }, () => 0.4);
     expect(next.ball).toMatchObject({ innings: 2, runsBat: 1 });
-    expect(next.state).toEqual(createInitialState());
+    expect(next.state).toEqual({ ...createInitialState(), innings: 3 });
+    const third = generateBall(next.state, () => 0.4);
+    expect(third.ball).toMatchObject({ innings: 3, over: 0, ballInOver: 1 });
+    const fourth = generateBall({ ...third.state, legalBalls: 119 }, () => 0.4);
+    expect(fourth.state).toMatchObject({ innings: 4, target: 3, legalBalls: 0 });
+    const fifth = generateBall(fourth.state, () => 0.8);
+    expect(fifth.state).toEqual({ ...createInitialState(), innings: 5 });
+  });
+
+  it("numbers each innings consecutively across multiple cycles", () => {
+    const rng = createSeededRng(42);
+    let state = createInitialState();
+    const starts: number[] = [];
+    for (let i = 0; i < 600; i++) {
+      const next = generateBall(state, rng);
+      if (next.ball.innings !== starts.at(-1)) {
+        expect(next.ball).toMatchObject({ over: 0, ballInOver: 1 });
+        starts.push(next.ball.innings);
+      }
+      state = next.state;
+    }
+    expect(starts.length).toBeGreaterThanOrEqual(5);
+    expect(starts).toEqual(starts.map((_, index) => index + 1));
   });
 
   it("produces the same match from the same seed", () => {

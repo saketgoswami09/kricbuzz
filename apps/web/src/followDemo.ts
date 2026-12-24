@@ -12,9 +12,13 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
   return response.json();
 }
 
+function validInnings(innings: number) {
+  return Number.isSafeInteger(innings) && innings > 0;
+}
+
 function isDelivery(ball: Ball) {
   return ball?.matchId === "demo" && Number.isSafeInteger(ball.seq) && ball.seq > 0
-    && (ball.innings === 1 || ball.innings === 2) && Number.isInteger(ball.over) && Number.isInteger(ball.ballInOver)
+    && validInnings(ball.innings) && Number.isInteger(ball.over) && Number.isInteger(ball.ballInOver)
     && Number.isInteger(ball.runsBat) && Number.isInteger(ball.extrasRuns)
     && ["none", "wide", "no_ball", "bye", "leg_bye"].includes(ball.extrasType)
     && (ball.wicketType === null || typeof ball.wicketType === "string")
@@ -92,7 +96,7 @@ export function followDemo(publish: (state: MatchState) => void) {
       const matches = await get<Match[]>("/api/matches", signal);
       if (signal.aborted) return;
       const match = matches.find(row => row.id === "demo");
-      if (!match || ![1, 2].includes(match.currentInnings)) throw new Error("Demo unavailable");
+      if (!match || !validInnings(match.currentInnings)) throw new Error("Demo unavailable");
       const saved: Ball[] = [];
       for (const ball of history.balls) {
         if (!isDelivery(ball)) throw new Error("Invalid history");

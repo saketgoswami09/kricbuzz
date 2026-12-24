@@ -36,17 +36,19 @@ async function issueToken(db: NodePgDatabase, userId: string) {
   return token;
 }
 
+const handleBodyError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error.status === 400 || error.status === 413 || error.status === 415) {
+    res.status(error.status).json({ error: "Invalid request body" });
+    return;
+  }
+  next(error);
+};
+
+export const jsonBody = [express.json({ limit: "8kb" }), handleBodyError];
+
 export function authRouter(db: NodePgDatabase) {
   const router = express.Router();
-  router.use(express.json({ limit: "8kb" }));
-  const handleBodyError: ErrorRequestHandler = (error, _req, res, next) => {
-    if (error.status === 400 || error.status === 413 || error.status === 415) {
-      res.status(error.status).json({ error: "Invalid request body" });
-      return;
-    }
-    next(error);
-  };
-  router.use(handleBodyError);
+  router.use(jsonBody);
 
   router.post("/signup", async (req, res) => {
     const credentials = parseCredentials(req.body);

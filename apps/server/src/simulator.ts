@@ -1,7 +1,7 @@
 import type { balls } from "./schema.js";
 
 export type SimulatorState = {
-  innings: 1 | 2;
+  innings: number;
   legalBalls: number;
   wickets: number;
   runs: number;
@@ -16,8 +16,12 @@ export type GeneratedBall = Pick<
 
 export type Rng = () => number;
 
-export function createInitialState(): SimulatorState {
-  return { innings: 1, legalBalls: 0, wickets: 0, runs: 0, target: null };
+export function createInitialState(innings = 1): SimulatorState {
+  return { innings, legalBalls: 0, wickets: 0, runs: 0, target: null };
+}
+
+export function isChase(innings: number) {
+  return innings % 2 === 0;
 }
 
 export function createSeededRng(seed: number, draws = 0): Rng {
@@ -38,10 +42,10 @@ export function advanceState(state: SimulatorState, ball: GeneratedBall): Simula
   const wickets = state.wickets + Number(ball.isWicket);
   const runs = state.runs + ball.runsBat + ball.extrasRuns;
 
-  if (wickets >= 10 || legalBalls >= 120 || (state.innings === 2 && runs >= (state.target ?? Infinity))) {
-    return state.innings === 1
-      ? { innings: 2, legalBalls: 0, wickets: 0, runs: 0, target: runs + 1 }
-      : createInitialState();
+  if (wickets >= 10 || legalBalls >= 120 || (isChase(state.innings) && runs >= (state.target ?? Infinity))) {
+    const next = createInitialState(state.innings + 1);
+    if (!isChase(state.innings)) next.target = runs + 1;
+    return next;
   }
 
   return { ...state, legalBalls, wickets, runs };

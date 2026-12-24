@@ -1,12 +1,25 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import type { PublishBall } from "./ballEvents.js";
+import { computeScore } from "./computeScore.js";
+import { recoverInnings } from "./matchInnings.js";
 import { balls, matches } from "./schema.js";
-import { advanceState, createInitialState, createSeededRng, generateBall } from "./simulator.js";
+import { createInitialState, createSeededRng, generateBall, isChase } from "./simulator.js";
 import type { GeneratedBall, SimulatorState } from "./simulator.js";
 
 export class MatchNotFoundError extends Error {}
+
+async function recoverState(tx: NodePgDatabase, matchId: string, innings: number): Promise<SimulatorState> {
+  const chase = isChase(innings);
+  const saved = await tx.select().from(balls).where(and(
+    eq(balls.matchId, matchId), inArray(balls.innings, chase ? [innings - 1, innings] : [innings])
+  ));
+  const { runs, wickets, legalBalls } = computeScore(saved.filter(ball => ball.innings === innings));
+  const target = chase ? computeScore(saved.filter(ball => ball.innings === innings - 1)).runs + 1 : null;
+  return { innings, runs, wickets, legalBalls, target };
+}
 
 export function createSimulatorRunner(pool: Pool, options: {
   matchId?: string; seed?: number; publish?: PublishBall
@@ -28,11 +41,11 @@ export function createSimulatorRunner(pool: Pool, options: {
         const seq = (latest?.seq ?? 0) + 1;
 
         let state = cachedState;
-        if (cachedSeq !== seq - 1) {
-          state = createInitialState();
-          const saved = await tx.select().from(balls)
-            .where(eq(balls.matchId, matchId)).orderBy(asc(balls.seq));
-          for (const ball of saved) state = advanceState(state, ball);
+        if (cachedSeq !== seq - 1 || state.innings !== match.currentInnings) {
+          const innings = latest
+            ? await recoverInnings(tx, matchId, match.currentInnings)
+            : match.currentInnings;
+          state = await recoverState(tx, matchId, innings);
         }
 
         const next = generateBall(state, createSeededRng(seed, seq - 1));

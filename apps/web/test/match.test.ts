@@ -15,19 +15,21 @@ function ball(seq: number, values: Partial<Ball> = {}): Ball {
 describe("current innings", () => {
   it("scores only the last contiguous innings and respects illegal deliveries", () => {
     const history = [
-      ball(1, { runsBat: 6 }), ball(2, { innings: 2 }), ball(3),
-      ball(4, { isLegal: false, extrasType: "no_ball", extrasRuns: 1,
+      ball(1, { runsBat: 6 }), ball(2, { innings: 2 }), ball(3, { innings: 3 }),
+      ball(4, { innings: 3, isLegal: false, extrasType: "no_ball", extrasRuns: 1,
         isWicket: true, wicketType: "caught" }),
-      ball(5, { runsBat: 0, isLegal: false, extrasType: "wide", extrasRuns: 1 }),
-      ball(6, { runsBat: 0, isWicket: true, wicketType: "bowled" })
+      ball(5, { innings: 3, runsBat: 0, isLegal: false, extrasType: "wide", extrasRuns: 1 }),
+      ball(6, { innings: 3, runsBat: 0, isWicket: true, wicketType: "bowled" })
     ];
-    expect(currentInnings(history, 1).score).toMatchObject({ runs: 4, wickets: 1, overs: "0.2" });
+    expect(currentInnings(history, 3).score).toMatchObject({ runs: 4, wickets: 1, overs: "0.2" });
   });
 
   it("honours an empty new innings on load and resets immediately after a live chase", () => {
     expect(currentInnings([ball(1)], 2)).toMatchObject({ innings: 2, score: { runs: 0 } });
     expect(currentInnings([ball(1), ball(2, { innings: 2, runsBat: 2 })]))
-      .toMatchObject({ innings: 1, score: { runs: 0, overs: "0.0" }, over: [] });
+      .toMatchObject({ innings: 3, score: { runs: 0, overs: "0.0" }, over: [] });
+    expect(currentInnings([ball(1, { innings: 3 }), ball(2, { innings: 4, runsBat: 2 })]))
+      .toMatchObject({ innings: 5, score: { runs: 0, overs: "0.0" }, over: [] });
   });
 
   it("starts the next over after six legal balls", () => {
@@ -76,14 +78,14 @@ describe("demo match subscription", () => {
     vi.useRealTimers();
   });
 
-  async function start(history: Ball[], status = 200) {
+  async function start(history: Ball[], status = 200, currentInnings = 1) {
     vi.useFakeTimers();
     vi.stubGlobal("window", new EventTarget());
     vi.stubGlobal("location", new URL("https://example.test/"));
     vi.stubGlobal("WebSocket", Socket);
     const fetch = vi.fn(async (url: string) => {
       expect(Socket.instances).toHaveLength(0);
-      if (url === "/api/matches") return Response.json([{ id: "demo", currentInnings: 1 }], { status });
+      if (url === "/api/matches") return Response.json([{ id: "demo", currentInnings }], { status });
       expect(url).toBe("/api/matches/demo/balls?since=0");
       return Response.json({ balls: history });
     });
@@ -92,6 +94,14 @@ describe("demo match subscription", () => {
     await vi.advanceTimersByTimeAsync(0);
     return Socket.instances[0];
   }
+
+  it("loads and follows innings beyond the first cycle", async () => {
+    const socket = await start([ball(1, { innings: 3 })], 200, 3);
+    socket.onopen?.();
+    socket.sendBall(ball(2, { innings: 3, runsBat: 4 }));
+    expect(state.connection).toBe("live");
+    expect(currentInnings(state.balls)).toMatchObject({ innings: 3, score: { runs: 5 } });
+  });
 
   it("loads before connecting, ignores duplicate and foreign balls, then resumes from the latest", async () => {
     const socket = await start([ball(1), ball(2)]);

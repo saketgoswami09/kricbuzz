@@ -1,10 +1,12 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -57,4 +59,21 @@ export const balls = pgTable("balls", {
   isWicket: boolean("is_wicket").notNull(),
   wicketType: wicketTypeEnum("wicket_type"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
-}, (table) => [uniqueIndex("balls_match_id_seq_unique").on(table.matchId, table.seq)]);
+}, table => [
+  uniqueIndex("balls_match_id_seq_unique").on(table.matchId, table.seq),
+  index("balls_match_over_idx").on(table.matchId, table.innings, table.over, table.seq)
+]);
+
+export const predictionBucket = pgEnum("prediction_bucket", ["0-5", "6-10", "11+"]);
+
+export const predictions = pgTable("predictions", {
+  matchId: text("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
+  innings: integer("innings").notNull(),
+  over: integer("over").notNull(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  bucket: predictionBucket("bucket").notNull()
+}, table => [
+  primaryKey({ columns: [table.matchId, table.innings, table.over, table.userId] }),
+  check("predictions_innings_positive", sql`${table.innings} > 0`),
+  check("predictions_over_nonnegative", sql`${table.over} >= 0`)
+]);

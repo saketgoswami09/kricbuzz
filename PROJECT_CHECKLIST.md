@@ -31,3 +31,27 @@ rolled-back transaction.
 
 Verified with two local HTTP servers, native WebSocket clients, PostgreSQL
 and Redis. The full Vitest suite and both workspace typechecks passed.
+
+## M4 predictions and leaderboard backend
+
+- [x] Validate fan sessions, innings, zero-indexed overs and the three run buckets.
+- [x] Enforce one prediction per fan, match, innings and over in PostgreSQL.
+- [x] Reject submissions after the first persisted delivery, including illegal deliveries.
+- [x] Award 10, 3 or 0 points after six legal deliveries using bat runs and extras.
+- [x] Rank fans by total points, then ascending user ID, within each match.
+- [x] Keep repeated simulator cycles separate and clear predictions on match reset.
+
+Verified with PostgreSQL, Vitest and Supertest, including concurrent submissions
+and a first delivery committing while a submission waits for the match lock.
+
+## Continuous demo innings
+
+- [x] Increase innings numbers across cycles and restart each innings at over 0.
+- [x] Recover the active innings, chase target and next sequence from PostgreSQL.
+- [x] Renumber legacy cycles under the match lock while preserving deliveries and first-cycle predictions.
+- [x] Lock and score identical over numbers independently in different innings.
+- [x] Show the active innings on HTTP load and live updates, including the empty score at a transition.
+
+Verified with simulator, restart, prediction, HTTP and client regression tests.
+Recovery preserved all 574 deliveries in a rolled-back copy of the local demo
+history. The full suite and both workspace typechecks passed.

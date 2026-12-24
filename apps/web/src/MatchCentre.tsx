@@ -47,7 +47,10 @@ function outcome(ball: Ball) {
 }
 
 function inningsLabel(innings: number) {
-  return innings === 1 ? "1st innings" : "2nd innings";
+  const suffix = innings % 100 >= 11 && innings % 100 <= 13
+    ? "th"
+    : ["th", "st", "nd", "rd"][innings % 10] ?? "th";
+  return `${innings}${suffix} innings`;
 }
 
 function ScoreCard({ innings, score, over }: ReturnType<typeof currentInnings>) {

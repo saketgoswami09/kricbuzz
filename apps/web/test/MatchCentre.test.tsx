@@ -47,4 +47,9 @@ describe("match centre", () => {
     expect(html).toContain("2nd innings");
     expect(html).toContain("1st innings");
   });
+
+  it("labels later innings with their actual number", () => {
+    expect(render("live", [{ ...delivery, innings: 3 }])).toContain("3rd innings");
+    expect(render("live", [{ ...delivery, innings: 11 }])).toContain("11th innings");
+  });
 });

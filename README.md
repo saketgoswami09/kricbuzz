@@ -84,12 +84,39 @@ runner. Keep `npm run simulate` running for continuous demo play. Missing or
 invalid credentials return 401, fans receive 403 and an admin requesting an
 unknown match receives 404.
 
+## Predictions and leaderboard
+
+Apply the server migrations through `0004_balls_match_over` before using these routes.
+
+- `POST /api/matches/:id/predictions` requires a fan's Bearer token. Send JSON
+  such as `{"innings":1,"over":0,"bucket":"6-10"}`. Innings start at 1 and
+  overs start at 0. The buckets are `0-5`, `6-10` and `11+`. A successful
+  submission returns 201 with the three submitted fields.
+- Invalid fields return 400, missing or invalid sessions return 401 and admins
+  receive 403. An unknown match returns 404 on either route. A fan can submit
+  once per match, innings and over. A duplicate or any delivery already saved
+  for that over, including a wide or no-ball, returns 409.
+- `GET /api/matches/:id/leaderboard` is public. It returns an array of
+  `{userId,name,points}` ordered by total points descending, then user ID
+  ascending. Fans appear after their first completed prediction, including
+  those with zero points. An empty leaderboard returns `[]`.
+
+The leaderboard uses persisted deliveries. An over needs six legal balls.
+Runs include bat runs and all extras, including the combined no-ball penalty
+and byes in `extrasRuns`. An exact bucket earns 10 points, an adjacent bucket
+earns 3 and the remaining outcome earns 0. An innings that ends mid-over
+leaves that prediction unscored.
+
+Innings numbers increase throughout the match. Each new innings starts at
+over 0, so a fan can predict over 0 in innings 1, 3 and 5 independently.
+An explicit demo reset clears the match's predictions along with its balls.
+
 ## Public API and live balls
 
 - `GET /api/health` returns `{"status":"ok"}` without accessing the database.
 - `GET /api/matches` returns an array of match rows, each with a `score` computed
-  from its current innings' stored balls using `computeScore`. Repeated simulator
-  innings are kept separate. No scoreboard is persisted.
+  from its active innings' stored balls using `computeScore`. The new innings
+  has a zero score until its first ball. No scoreboard is persisted.
 - `GET /api/matches/:id/balls?since=0` returns `{"balls":[...]}` ordered by `seq`,
   containing every ball strictly after the cursor. Omitting `since` defaults to
   `0`; invalid cursors return HTTP 400. Empty or unknown matches return an empty
@@ -102,6 +129,22 @@ on the HTTP server's port. Each frame is a stored ball row with an additional
 
 Both parameters are required exactly once. Unknown matches and invalid cursors
 close with code `1008`. Database failures close with code `1011`.
+
+### Continuous innings and restart recovery
+
+The demo plays consecutive pairs of innings. Each even-numbered innings
+chases the preceding odd-numbered innings' total plus one. The final ball
+of an innings and the new `currentInnings` commit together. On restart the
+runner reads that number, computes the active score from its deliveries and
+recovers the chase target from the preceding innings when needed. The next
+sequence follows the last saved ball.
+
+For older histories with alternating 1 and 2 labels, the first upgraded tick
+or a prediction for innings 3 or later numbers each consecutive innings in
+sequence order under the match lock. This preserves delivery sequences and
+outcomes. Existing predictions for innings 1 and 2 stay with their first
+occurrence. A client holding the old labels can reload the history to see
+the corrected numbers.
 
 ### Redis delivery and recovery
 
@@ -130,7 +173,7 @@ latency and network backpressure affect delivery time.
 
 Start the local services and apply the migrations as above. Run the HTTP,
 simulator and WebSocket tests with
-`npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/simulatorRunner.test.ts test/ballHub.test.ts`.
+`npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/predictions.test.ts test/simulatorRunner.test.ts test/ballHub.test.ts`.
 Database tests use `TEST_DATABASE_URL`, defaulting to the same local PostgreSQL
 database. For a separate test database, set `KRIKBUZZ_DATABASE_URL` to the
 test URL when running the migration command. WebSocket tests use

@@ -11,11 +11,46 @@ const delivery: Ball = {
   createdAt: "2026-01-01T00:00:00Z"
 };
 
-function render(connection: MatchState["connection"], balls: Ball[] = []) {
-  return renderToStaticMarkup(<MatchCentre state={{ connection, balls }} retry={() => {}} />);
+function render(connection: MatchState["connection"], balls: Ball[] = [], panels: Partial<MatchState> = {}) {
+  const state: MatchState = { connection, balls, leaderboard: "loading", chat: [], ...panels };
+  return renderToStaticMarkup(<MatchCentre state={state} retry={() => {}} />);
 }
 
 describe("match centre", () => {
+  it("shows leaderboard loading, empty and failure states independently of the score", () => {
+    expect(render("live")).toContain("Loading leaderboard");
+    expect(render("live", [], { leaderboard: [] })).toContain("No scored predictions yet");
+    const failed = render("live", [delivery], { leaderboard: "error" });
+    expect(failed).toContain("Couldn’t load the leaderboard");
+    expect(failed).toContain("4/0");
+    expect(failed).toContain("Demo Bowler 1");
+  });
+
+  it("displays ranked fans in API order, including zero points", () => {
+    const html = render("live", [], { leaderboard: [
+      { userId: "a", name: "Asha", points: 13 },
+      { userId: "b", name: "Dev", points: 0 }
+    ] });
+    expect(html).toContain("Asha");
+    expect(html).toContain("Dev");
+    expect(html.indexOf("Asha")).toBeLessThan(html.indexOf("Dev"));
+    expect(html).toContain(">13<");
+    expect(html).toContain(">0<");
+  });
+
+  it("explains live-only chat and renders received text safely during reconnect", () => {
+    const empty = render("live");
+    expect(empty).toContain("Only messages received while connected appear");
+    expect(empty).toContain("Chat history is not replayed");
+    const html = render("reconnecting", [], { chat: [{
+      id: "12", userId: "a", name: "Asha", text: "<b>Great catch!</b>", createdAt: delivery.createdAt
+    }] });
+    expect(html).toContain("Asha");
+    expect(html).toContain("&lt;b&gt;Great catch!&lt;/b&gt;");
+    expect(html).toContain(delivery.createdAt);
+    expect(html).not.toContain("Chat history is not replayed");
+  });
+
   it("distinguishes loading, failure and an empty connected match", () => {
     expect(render("loading")).toContain("Loading match");
     expect(render("error")).toContain("Try again");

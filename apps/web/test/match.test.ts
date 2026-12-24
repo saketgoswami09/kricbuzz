@@ -78,12 +78,13 @@ describe("demo match subscription", () => {
     vi.useRealTimers();
   });
 
-  async function start(history: Ball[], status = 200, currentInnings = 1) {
+  async function start(history: Ball[], status = 200, currentInnings = 1, leaderboard = Promise.resolve(Response.json([]))) {
     vi.useFakeTimers();
     vi.stubGlobal("window", new EventTarget());
     vi.stubGlobal("location", new URL("https://example.test/"));
     vi.stubGlobal("WebSocket", Socket);
     const fetch = vi.fn(async (url: string) => {
+      if (url === "/api/matches/demo/leaderboard") return leaderboard;
       expect(Socket.instances).toHaveLength(0);
       if (url === "/api/matches") return Response.json([{ id: "demo", currentInnings }], { status });
       expect(url).toBe("/api/matches/demo/balls?since=0");
@@ -94,6 +95,47 @@ describe("demo match subscription", () => {
     await vi.advanceTimersByTimeAsync(0);
     return Socket.instances[0];
   }
+
+  it("opens the socket while the leaderboard is pending and keeps live state when it resolves", async () => {
+    let resolve!: (response: Response) => void;
+    const pending = new Promise<Response>(done => { resolve = done; });
+    const socket = await start([], 200, 1, pending);
+    socket.onopen?.();
+    expect(state.leaderboard).toBe("loading");
+    socket.sendBall(ball(1));
+    const entries = [{ userId: "a", name: "Asha", points: 10 }];
+    resolve(Response.json(entries));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.leaderboard).toEqual(entries);
+    expect(state.connection).toBe("live");
+    expect(state.balls).toHaveLength(1);
+  });
+
+  it("isolates leaderboard failures from the live match", async () => {
+    const socket = await start([], 200, 1, Promise.resolve(Response.json({}, { status: 503 })));
+    socket.onopen?.();
+    expect(state.leaderboard).toBe("error");
+    expect(state.connection).toBe("live");
+  });
+
+  it("keeps chat separate from the ball cursor across reconnects", async () => {
+    const socket = await start([ball(1)]);
+    socket.onopen?.();
+    const message = { id: "42", userId: "a", name: "Asha", text: "Great catch!", createdAt: ball(1).createdAt };
+    socket.onmessage?.({ data: JSON.stringify({ type: "chat", message }) });
+    socket.onmessage?.({ data: JSON.stringify({ type: "chat", message: { text: 42 } }) });
+    expect(state.chat).toEqual([message]);
+    expect(state.leaderboard).toEqual([]);
+    expect(state.balls).toHaveLength(1);
+    socket.onclose?.();
+    await vi.advanceTimersByTimeAsync(1000);
+    const replay = Socket.instances[1];
+    expect(String(replay.url)).toContain("since=1");
+    replay.onopen?.();
+    replay.sendBall(ball(2));
+    expect(state.chat).toEqual([message]);
+    expect(state.balls.map(row => row.seq)).toEqual([1, 2]);
+  });
 
   it("loads and follows innings beyond the first cycle", async () => {
     const socket = await start([ball(1, { innings: 3 })], 200, 3);

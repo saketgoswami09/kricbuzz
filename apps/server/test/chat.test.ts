@@ -57,6 +57,52 @@ function saved() {
   return db.select().from(chatMessages).where(eq(chatMessages.matchId, matchId));
 }
 
+it("publishes only after the row is visible to an independent PostgreSQL query", async () => {
+  const send = redis.publish.bind(redis);
+  const publish = vi.spyOn(redis, "publish");
+  let visible: Awaited<ReturnType<typeof saved>> = [];
+  publish.mockImplementation(async (channel, message) => {
+    visible = await saved();
+    return send(channel, message);
+  });
+  try {
+    await post().send({ text: "Hi" }).expect(201, "");
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(visible).toEqual(await saved());
+    expect(visible).toHaveLength(1);
+  } finally {
+    publish.mockRestore();
+  }
+});
+
+it("keeps the empty 201 response and one committed row if publication fails", async () => {
+  const publish = vi.spyOn(redis, "publish").mockRejectedValueOnce(new Error("Disconnected"));
+  try {
+    await post().send({ text: "Saved" }).expect(201, "");
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(await saved()).toHaveLength(1);
+  } finally {
+    publish.mockRestore();
+  }
+});
+
+it("never publishes rejected text or an insert that fails its foreign key check", async () => {
+  const publish = vi.spyOn(redis, "publish");
+  try {
+    moderate.mockResolvedValueOnce(false);
+    await post().send({ text: "Rejected" }).expect(422);
+    moderate.mockImplementationOnce(async () => {
+      await db.delete(matches).where(eq(matches.id, matchId));
+      return true;
+    });
+    await post().send({ text: "Missing match" }).expect(500);
+    expect(publish).not.toHaveBeenCalled();
+    expect(await saved()).toEqual([]);
+  } finally {
+    publish.mockRestore();
+  }
+});
+
 it("requires a current fan session before processing chat", async () => {
   await request(app).post(`/api/matches/${matchId}/chat`).send({ text: "Hi" }).expect(401);
   await post().set("Authorization", "Bearer " + "0".repeat(64)).send({ text: "Hi" }).expect(401);
@@ -99,7 +145,7 @@ it("returns 422 for rejected text and fails closed on missing or failed moderati
 
 it("fails closed before moderation when Redis cannot reserve a slot", async () => {
   const unavailable = createApp(pool, undefined, {
-    redis: { eval: async () => { throw new Error("Redis unavailable"); } },
+    redis: { eval: async () => { throw new Error("Redis unavailable"); }, publish: vi.fn() },
     moderate
   });
   await post(unavailable).send({ text: "Hi" }).expect(503);

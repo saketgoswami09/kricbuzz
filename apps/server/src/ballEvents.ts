@@ -1,4 +1,5 @@
 import { createClient } from "redis";
+import { chatChannel, parseChatEvent, type ChatEvent } from "./chatEvents.js";
 
 export type BallEvent = { matchId: string; seq: number };
 export type PublishBall = (event: BallEvent) => Promise<void>;
@@ -23,10 +24,11 @@ export function ballPublisher(client: BallRedis, channel = defaultChannel): Publ
   };
 }
 
-export function subscribeToBalls(
+export function subscribeToMatchEvents(
   subscriber: BallRedis,
   channel: string = defaultChannel,
   notify: (event: BallEvent) => void,
+  notifyChat: (event: ChatEvent) => void,
   recover: () => void
 ) {
   function receive(message: string) {
@@ -41,10 +43,19 @@ export function subscribeToBalls(
     }
   }
 
+  function receiveChat(payload: string) {
+    const event = parseChatEvent(payload);
+    if (event) notifyChat(event);
+  }
+
   async function ready() {
     // node-redis restores acknowledged subscriptions before emitting ready.
+    // Subscribe independently so a chat failure cannot delay ball recovery.
+    void subscriber.subscribe(chatChannel, receiveChat).catch(error => {
+      if (subscriber.isOpen) console.warn("Chat subscription failed", error);
+    });
     try {
-      if (!subscriber.isPubSubActive) await subscriber.subscribe(channel, receive);
+      await subscriber.subscribe(channel, receive);
       recover();
     } catch (error) {
       if (subscriber.isOpen) console.warn("Ball subscription failed", error);

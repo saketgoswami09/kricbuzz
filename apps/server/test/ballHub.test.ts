@@ -11,7 +11,7 @@ import { createApp } from "../src/app.js";
 import { ballPublisher, createBallRedis } from "../src/ballEvents.js";
 import { attachBallHub } from "../src/ballHub.js";
 import { createBallStore } from "../src/ballStore.js";
-import { balls, matches, users } from "../src/schema.js";
+import { balls, chatMessages, matches, users } from "../src/schema.js";
 import { createSimulatorRunner } from "../src/simulatorRunner.js";
 
 const pool = new Pool({
@@ -22,7 +22,8 @@ const redisUrl = process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:63791";
 const channel = `test:balls:${randomUUID()}`;
 const publisher = createBallRedis(redisUrl);
 const publish = ballPublisher(publisher, channel);
-const server = createServer(createApp(pool, publish));
+const moderate = vi.fn(async () => true);
+const server = createServer(createApp(pool, publish, { redis: publisher, moderate }));
 const store = createBallStore(db);
 let stopHub: () => void;
 let matchId: string;
@@ -168,7 +169,9 @@ describe("Redis fan-out between independent servers", () => {
 
   beforeEach(async () => {
     const remotePublisher = createBallRedis(redisUrl);
-    const remote = createServer(createApp(pool, ballPublisher(remotePublisher, channel)));
+    const remote = createServer(createApp(pool, ballPublisher(remotePublisher, channel), {
+      redis: remotePublisher, moderate
+    }));
     subscriber = createBallRedis(redisUrl);
     // Keep the safety check outside the test window so it cannot mask lost notifications.
     const stop = attachBallHub(remote, remoteStore, { subscriber, channel, recoveryMs: 60_000 });
@@ -184,6 +187,46 @@ describe("Redis fan-out between independent servers", () => {
   async function expectSubscribers(count: number) {
     await expect.poll(async () => (await publisher.pubSubNumSub(channel))[channel]).toBe(count);
   }
+
+  it("delivers only approved chat to the matching sockets on both servers and replays only balls", async () => {
+    await expectSubscribers(2);
+    await db.insert(balls).values([ball(1), ball(1, otherId)]);
+    const local = connect();
+    const remote = connect(0, remoteUrl);
+    const other = connect(0, remoteUrl, otherId);
+    await Promise.all([local.expectBalls(1), remote.expectBalls(1), other.expectBalls(1)]);
+    const { body } = await request(server).post("/api/auth/signup")
+      .send({ email: `${matchId}@example.org`, name: "Asha", password: "test-password" }).expect(201);
+    const userId = body.user.id;
+    const post = (text: string) => request(server).post(`/api/matches/${matchId}/chat`)
+      .set("Authorization", `Bearer ${body.token}`).send({ text });
+    try {
+      moderate.mockResolvedValueOnce(false);
+      await post("Rejected").expect(422);
+      await post("  Great catch!  ").expect(201, "");
+      const [saved] = await db.select().from(chatMessages).where(eq(chatMessages.matchId, matchId));
+      const frame = {
+        type: "chat",
+        message: {
+          id: String(saved.id), userId, name: "Asha", text: "Great catch!", createdAt: saved.createdAt.toISOString()
+        }
+      };
+      await expect.poll(() => local.messages.slice(1)).toEqual([frame]);
+      await expect.poll(() => remote.messages.slice(1)).toEqual([frame]);
+      const later = connect(0, remoteUrl);
+      await later.expectBalls(1);
+      await runner.tick();
+      await Promise.all([local, remote].map(async fan => {
+        await expect.poll(() => fan.messages.map(message => message.type)).toEqual(["ball", "chat", "ball"]);
+        expect(fan.messages[2].seq).toBe(2);
+      }));
+      await later.expectBalls(1, 2);
+      expect(other.messages).toHaveLength(1);
+    } finally {
+      await db.delete(users).where(eq(users.id, userId));
+      await publisher.del("krikbuzz:chat:" + userId);
+    }
+  });
 
   it("delivers simulator and admin commits to both servers with one local read per live group", async () => {
     await expectSubscribers(2);
@@ -250,8 +293,11 @@ describe("Redis fan-out between independent servers", () => {
     await subscriber.connect();
     await expectSubscribers(2);
     await fan.expectBalls(1, 2, 3);
+    const message = { id: "1", userId: randomUUID(), name: "Asha", text: "Hi", createdAt: new Date().toISOString() };
+    await publisher.publish("krikbuzz:chat", JSON.stringify({ matchId, message: { ...message, email: "private" } }));
+    await expect.poll(() => fan.messages.slice(3)).toEqual([{ type: "chat", message }]);
     await runner.tick();
-    await fan.expectBalls(1, 2, 3, 4);
+    await expect.poll(() => fan.messages.slice(4)).toMatchObject([{ type: "ball", seq: 4, matchId }]);
   });
 
   it("preserves notifications arriving between a replay snapshot and delivery", async () => {

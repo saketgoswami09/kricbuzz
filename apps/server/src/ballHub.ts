@@ -1,7 +1,8 @@
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
-import { subscribeToBalls, type BallEvent, type createBallRedis } from "./ballEvents.js";
+import { subscribeToMatchEvents, type BallEvent, type createBallRedis } from "./ballEvents.js";
 import { parseSince, type createBallStore } from "./ballStore.js";
+import type { ChatEvent } from "./chatEvents.js";
 
 const batchSize = 256;
 
@@ -66,6 +67,15 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
     for (const group of groups.values()) void deliver(matchId, group);
   }
 
+  function notifyChat({ matchId, message }: ChatEvent) {
+    const fans = matches.get(matchId);
+    if (!fans) return;
+    const frame = JSON.stringify({ type: "chat", message });
+    for (const { socket } of fans) {
+      if (socket.readyState === WebSocket.OPEN) socket.send(frame);
+    }
+  }
+
   // Pub/sub is lossy, including a crash between COMMIT and PUBLISH with no
   // later notification. Check only match heads, never poll each socket's cursor.
   let checking = false;
@@ -80,7 +90,7 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
       checking = false;
     }
   }
-  const unsubscribe = subscribeToBalls(options.subscriber, options.channel, notify, recover);
+  const unsubscribe = subscribeToMatchEvents(options.subscriber, options.channel, notify, notifyChat, recover);
   const timer = setInterval(recover, options.recoveryMs ?? 400);
 
   hub.on("connection", async (socket, request) => {

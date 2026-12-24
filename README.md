@@ -131,8 +131,22 @@ provider is configured. Choose a provider, supply its credentials and pass
 its adapter as `moderate` alongside `redis` in the third argument to
 `createApp` in `apps/server/src/runServer.ts`. The adapter must resolve
 `true` to approve the text, resolve `false` to reject it or throw when a
-decision is unavailable. A Redis or moderation failure returns 503 without
-storing the message.
+decision is unavailable. A Redis rate-limit or moderation failure returns 503
+without storing the message.
+
+After PostgreSQL commits an approved message, the server publishes it on
+`krikbuzz:chat`. Each server forwards the event to open `/ws` subscriptions
+for that match, including the sender if subscribed. A publish failure leaves
+the saved message and empty 201 response intact.
+
+```json
+{"type":"chat","message":{"id":"42","userId":"a8ac4684-4618-4b13-befb-270ced19ea27","name":"Asha","text":"Great catch!","createdAt":"2026-12-24T09:47:01.460Z"}}
+```
+
+The message ID is a decimal string and `createdAt` is an ISO 8601 UTC timestamp.
+Chat is live only. Clients joining later or reconnecting miss earlier messages,
+including those published during a Redis disconnect. Only ball frames advance
+the `since` cursor.
 
 ## Public API and live balls
 
@@ -147,7 +161,7 @@ storing the message.
 
 Start the simulator in a separate terminal with `npm run simulate` using the
 same PostgreSQL database. Connect to `ws://localhost:3000/ws?matchId=demo&since=0`
-on the HTTP server's port. Each frame is a stored ball row with an additional
+on the HTTP server's port. Each ball frame is a stored ball row with an additional
 `"type":"ball"` field. To resume, pass the last received `seq` as `since`.
 
 Both parameters are required exactly once. Unknown matches and invalid cursors
@@ -197,8 +211,9 @@ latency and network backpressure affect delivery time.
 Start the local services and apply the migrations as above. Run the HTTP,
 simulator and WebSocket tests with
 `npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/predictions.test.ts test/simulatorRunner.test.ts test/ballHub.test.ts`.
-Run the chat tests with `npm test --workspace @krikbuzz/server -- test/chat.test.ts`.
-They use two Redis connections, unique fan IDs and a test moderation service.
+Run the chat and WebSocket tests with
+`npm test --workspace @krikbuzz/server -- test/chat.test.ts test/ballHub.test.ts`.
+They use unique fan and match IDs and a test moderation service.
 Database tests use `TEST_DATABASE_URL`, defaulting to the same local PostgreSQL
 database. For a separate test database, set `KRIKBUZZ_DATABASE_URL` to the
 test URL when running the migration command. WebSocket tests use

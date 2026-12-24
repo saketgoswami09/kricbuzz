@@ -1,15 +1,27 @@
+import type { ChatEvent } from "../../server/src/chatEvents";
 import type { Ball, Match } from "./match";
+
+type LeaderboardEntry = { userId: string; name: string; points: number };
+type ChatMessage = ChatEvent["message"];
 
 export type MatchState = {
   connection: "loading" | "error" | "connecting" | "live" | "disconnected" | "reconnecting";
   balls: readonly Ball[];
   initialInnings?: number;
+  leaderboard: "loading" | "error" | readonly LeaderboardEntry[];
+  chat: readonly ChatMessage[];
 };
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { signal });
   if (!response.ok) throw new Error("Could not load match");
   return response.json();
+}
+
+function isChatMessage(message: ChatMessage) {
+  return typeof message?.id === "string" && typeof message.userId === "string"
+    && typeof message.name === "string" && typeof message.text === "string"
+    && typeof message.createdAt === "string" && Number.isFinite(Date.parse(message.createdAt));
 }
 
 function validInnings(innings: number) {
@@ -34,8 +46,27 @@ export function followDemo(publish: (state: MatchState) => void) {
   let delay = 1000;
   let balls: Ball[] = [];
   let initialInnings: number | undefined;
+  let connection: MatchState["connection"] = "loading";
+  let leaderboard: MatchState["leaderboard"] = "loading";
+  let chat: ChatMessage[] = [];
   const cursor = () => balls.at(-1)?.seq ?? 0;
-  const update = (connection: MatchState["connection"]) => publish({ balls, initialInnings, connection });
+  function update(status = connection) {
+    connection = status;
+    publish({ balls, initialInnings, connection, leaderboard, chat });
+  }
+
+  async function loadLeaderboard() {
+    try {
+      const entries = await get<LeaderboardEntry[]>("/api/matches/demo/leaderboard", signal);
+      const valid = Array.isArray(entries) && entries.every(entry =>
+        typeof entry?.userId === "string" && typeof entry.name === "string" && Number.isFinite(entry.points)
+      );
+      leaderboard = valid ? entries : "error";
+    } catch {
+      leaderboard = "error";
+    }
+    if (!signal.aborted) update();
+  }
 
   function disconnect() {
     if (!socket) return;
@@ -70,11 +101,17 @@ export function followDemo(publish: (state: MatchState) => void) {
     socket.onopen = () => update("live");
     socket.onerror = socket.onclose = reconnect;
     socket.onmessage = event => {
-      let frame: Ball & { type: string };
+      let frame: (Ball & { type: "ball" }) | { type: "chat"; message: ChatMessage };
       try {
         frame = JSON.parse(event.data);
       } catch {
         reconnect();
+        return;
+      }
+      if (frame?.type === "chat") {
+        if (!isChatMessage(frame.message)) return;
+        chat = [...chat.slice(-99), frame.message];
+        update();
         return;
       }
       if (frame?.type !== "ball" || frame.matchId !== "demo") return;
@@ -113,6 +150,7 @@ export function followDemo(publish: (state: MatchState) => void) {
         connect("reconnecting");
       }, { signal });
       connect("connecting");
+      void loadLeaderboard();
     } catch {
       if (!signal.aborted) update("error");
     }

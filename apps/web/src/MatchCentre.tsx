@@ -119,7 +119,7 @@ function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: num
   const [limit, setLimit] = useState(pageSize);
   const visible = newest ? balls.slice(-limit).reverse() : balls.slice(0, limit);
   return (
-    <section aria-labelledby="feed-title" className="mt-5 sm:mt-7">
+    <section aria-labelledby="feed-title">
       <div className="mb-2 flex items-center justify-between sm:mb-3">
         <h2 id="feed-title" className="text-xl font-semibold tracking-tight sm:text-2xl">Ball by ball</h2>
         {balls.length > 0 && (
@@ -152,6 +152,103 @@ function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: num
   );
 }
 
+function Leaderboard({ leaderboard }: Pick<MatchState, "leaderboard">) {
+  return (
+    <section aria-labelledby="leaderboard-title">
+      <h2 id="leaderboard-title" className="mb-3 text-xl font-semibold tracking-tight">Leaderboard</h2>
+      <div className="panel text-sm">
+        {leaderboard === "loading" ? (
+          <p role="status" className="p-5 text-slate-300">Loading leaderboard…</p>
+        ) : leaderboard === "error" ? (
+          <p role="alert" className="p-5 text-rose-300">Couldn’t load the leaderboard.</p>
+        ) : leaderboard.length === 0 ? (
+          <p className="p-5 text-slate-300">No scored predictions yet.</p>
+        ) : (
+          <div className="max-h-80 overflow-y-auto">
+            <table className="w-full table-fixed text-left">
+              <thead className="sticky top-0 bg-[#191c25] text-xs text-slate-400">
+                <tr>
+                  <th className="w-16 py-3 pl-4 font-medium">Rank</th>
+                  <th className="font-medium">Fan</th>
+                  <th className="w-20 pr-4 text-right font-medium">Points</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/8">
+                {leaderboard.map(({ userId, name, points }, index) => (
+                  <tr key={userId}>
+                    <td className="py-3 pl-4 text-slate-400">{index + 1}</td>
+                    <th scope="row" className="wrap-anywhere font-medium">{name}</th>
+                    <td className="pr-4 text-right font-semibold text-indigo-200">{points}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const chatTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+function LiveChat({ chat }: Pick<MatchState, "chat">) {
+  return (
+    <section aria-labelledby="chat-title">
+      <h2 id="chat-title" className="mb-3 text-xl font-semibold tracking-tight">Live chat</h2>
+      <div className="panel text-sm">
+        {chat.length === 0 ? (
+          <p className="p-5 leading-relaxed text-slate-300">
+            Only messages received while connected appear here. Chat history is not replayed.
+          </p>
+        ) : (
+          <ol className="max-h-96 divide-y divide-white/8 overflow-y-auto" aria-label="Newest messages first">
+            {chat.slice().reverse().map(({ id, name, text, createdAt }) => (
+              <li key={id} className="px-4 py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <strong className="wrap-anywhere font-semibold text-indigo-200">{name}</strong>
+                  <time dateTime={createdAt} className="shrink-0 text-xs text-slate-400">
+                    {chatTime.format(new Date(createdAt))}
+                  </time>
+                </div>
+                <p className="mt-1 wrap-anywhere whitespace-pre-wrap text-slate-100">{text}</p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const panels = ["Ball by ball", "Leaderboard", "Live chat"] as const;
+
+function MatchPanels({ state, innings }: { state: MatchState; innings: number }) {
+  const [active, setActive] = useState<typeof panels[number]>("Ball by ball");
+  const visibility = (panel: typeof active) => active === panel ? "min-w-0" : "hidden min-w-0 md:block";
+  return (
+    <div className="mt-5 sm:mt-7">
+      <div role="group" aria-label="Match panels" className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1 md:hidden">
+        {panels.map(panel => (
+          <button key={panel} aria-pressed={active === panel} onClick={() => setActive(panel)}
+            className="min-h-11 rounded-lg text-xs font-semibold text-slate-300 aria-pressed:bg-indigo-600 aria-pressed:text-white sm:text-sm">
+            {panel}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,42%)]">
+        <div className={visibility("Ball by ball")}>
+          <BallFeed balls={state.balls} innings={innings} />
+        </div>
+        <div className="space-y-6">
+          <div className={visibility("Leaderboard")}><Leaderboard leaderboard={state.leaderboard} /></div>
+          <div className={visibility("Live chat")}><LiveChat chat={state.chat} /></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function MatchCentre({ state, retry }: { state: MatchState; retry: () => void }) {
   const { connection } = state;
   const current = currentInnings(state.balls, state.initialInnings);
@@ -175,7 +272,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                 </p>
               )}
               <ScoreCard {...current} />
-              <BallFeed balls={state.balls} innings={current.innings} />
+              <MatchPanels state={state} innings={current.innings} />
             </>
           )}
       </main>

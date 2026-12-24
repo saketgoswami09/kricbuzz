@@ -7,6 +7,12 @@
 - [x] Show the current over and a mobile ball-by-ball feed with sequence numbers, outcomes and players.
 - [x] Show loading, empty, retry, disconnected and reconnecting states while retaining the last received score during interruptions.
 - [x] Resume from the last consecutive sequence, ignore duplicates and recover missed balls in order.
+- [x] Display the match leaderboard in API order with loading, empty and error states independent of live scoring.
+- [x] Show live chat on the existing socket, explain the lack of history replay and retain received messages across reconnects.
+
+Client tests verified leaderboard loading and failure during live play, chat
+rendering and ball cursor recovery. The production build includes the responsive
+panel layout.
 
 Verified with Vitest, both workspace typechecks, the production web build,
 mobile and desktop browser checks, and a reconnect against the local simulator.
@@ -62,8 +68,11 @@ history. The full suite and both workspace typechecks passed.
 - [x] Store approved text with the match, fan and timestamp in PostgreSQL.
 - [x] Enforce five submissions per fan per rolling ten seconds across instances and matches using Redis.
 - [x] Return 422 on a moderation rejection and 503 when Redis or moderation is unavailable.
+- [x] Publish approved chat after commit and deliver public fields over `/ws` to the matching fans on each server.
+- [x] Exclude rejected and failed inserts from broadcasts. Keep chat live only and preserve ball replay and Redis recovery.
 - [ ] Select and configure a production moderation provider.
 
 Verified with Vitest and Supertest against PostgreSQL and Redis using a test
 moderation service. Two independent app instances shared the limit, including
-under concurrent submissions.
+under concurrent submissions. WebSocket tests verified delivery on both servers,
+match isolation, and ball replay for a later connection without earlier chat.

@@ -6,7 +6,7 @@ import "./styles.css";
 
 function App() {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<MatchState>({ connection: "loading", balls: [] });
+  const [state, setState] = useState<MatchState>({ connection: "loading", balls: [], leaderboard: "loading", chat: [] });
   useEffect(() => followDemo(setState), [attempt]);
 
   return <MatchCentre state={state} retry={() => setAttempt(n => n + 1)} />;

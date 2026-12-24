@@ -5,10 +5,11 @@ import type { RequestHandler } from "express";
 import type { createClient } from "redis";
 import { jsonBody, requireAuth } from "./auth.js";
 import { createBallStore } from "./ballStore.js";
+import { chatChannel, type ChatEvent } from "./chatEvents.js";
 import { chatMessages } from "./schema.js";
 
 export interface ChatServices {
-  redis: Pick<ReturnType<typeof createClient>, "eval">;
+  redis: Pick<ReturnType<typeof createClient>, "eval" | "publish">;
   // Resolve true to approve, false to reject, or throw if no decision is available.
   moderate?: (text: string) => Promise<boolean>;
 }
@@ -44,7 +45,7 @@ export function chatRouter(db: NodePgDatabase, services?: ChatServices) {
     }
 
     const matchId = req.params.id;
-    const userId = res.locals.user.id;
+    const { id: userId, name } = res.locals.user;
     if (!await store.matchExists(matchId)) {
       res.status(404).json({ error: "Match not found" });
       return;
@@ -77,7 +78,20 @@ export function chatRouter(db: NodePgDatabase, services?: ChatServices) {
       return;
     }
 
-    await db.insert(chatMessages).values({ matchId, userId, text });
+    // This standalone statement commits before the insert promise resolves.
+    const [saved] = await db.insert(chatMessages).values({ matchId, userId, text }).returning({
+      id: chatMessages.id, createdAt: chatMessages.createdAt
+    });
+    const event: ChatEvent = {
+      matchId,
+      message: { id: String(saved.id), userId, name, text, createdAt: saved.createdAt.toISOString() }
+    };
+    try {
+      await services.redis.publish(chatChannel, JSON.stringify(event));
+    } catch {
+      // A retry would create a second message after the successful insert.
+      console.warn("Chat committed but notification failed");
+    }
     res.status(201).end();
   };
 

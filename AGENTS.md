@@ -21,7 +21,7 @@ Ask before changing this contract. Match-scoped HTTP routes below use the prefix
 | `POST /api/auth/login` | Accept `{email,password}`. |
 | `GET /api/matches` | List matches. |
 | `GET …/balls?since=<seq>` | Return `{"balls":[...]}` containing every ball after `seq`. |
-| `WS /ws?matchId=<id>&since=<seq>` | Send each ball as JSON with `"type":"ball"` and integer `seq`. |
+| `WS /ws?matchId=<id>&since=<seq>` | Send each ball as JSON with `"type":"ball"` and integer `seq`. Send approved, committed chat for the subscribed match as `{"type":"chat","message":{"id":"...","userId":"...","name":"...","text":"...","createdAt":"..."}}`. Chat is live only. The `since` cursor applies only to balls. |
 | `POST …/predictions` | Accept `{innings,over,bucket}`. `over` is 0-indexed (first over is `0`). Allowed buckets are `"0-5"`, `"6-10"`, and `"11+"`. |
 | `GET …/leaderboard` | Return the match leaderboard. |
 | `POST …/chat` | Accept `{text}`. Limit to five messages per ten seconds. Return HTTP 422 for abusive text. |

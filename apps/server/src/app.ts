@@ -1,8 +1,9 @@
 import express from "express";
 import type { ErrorRequestHandler } from "express";
-import { and, asc, eq, gt } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
+import { createBallStore, parseSince } from "./ballStore.js";
 import { computeScore } from "./computeScore.js";
 import { balls, matches } from "./schema.js";
 import type { BallRow } from "./types.js";
@@ -10,6 +11,7 @@ import type { BallRow } from "./types.js";
 export function createApp(pool: Pool) {
   const app = express();
   const db = drizzle(pool);
+  const store = createBallStore(db);
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });
@@ -39,14 +41,12 @@ export function createApp(pool: Pool) {
   });
 
   app.get("/api/matches/:id/balls", async (req, res) => {
-    const cursor = req.query.since ?? "0";
-    if (typeof cursor !== "string" || !/^\d+$/.test(cursor) || Number(cursor) > 2147483647) {
+    const cursor = parseSince(req.query.since ?? "0");
+    if (cursor === undefined) {
       res.status(400).json({ error: "since must be a non-negative PostgreSQL integer" });
       return;
     }
-    const saved = await db.select().from(balls)
-      .where(and(eq(balls.matchId, req.params.id), gt(balls.seq, Number(cursor))))
-      .orderBy(asc(balls.seq));
+    const saved = await store.after(req.params.id, cursor);
     res.json({ balls: saved });
   });
 

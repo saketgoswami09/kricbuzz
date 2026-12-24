@@ -1,0 +1,185 @@
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import request from "supertest";
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { WebSocket } from "ws";
+import { createApp } from "../src/app.js";
+import { attachBallHub } from "../src/ballHub.js";
+import { createBallStore } from "../src/ballStore.js";
+import { balls, matches } from "../src/schema.js";
+import { createSimulatorRunner } from "../src/simulatorRunner.js";
+
+const pool = new Pool({
+  connectionString: process.env.TEST_DATABASE_URL ?? "postgres://krikbuzz:krikbuzz@127.0.0.1:54321/krikbuzz"
+});
+const db = drizzle(pool);
+const server = createServer(createApp(pool));
+const store = createBallStore(db);
+let stopHub: () => void;
+let matchId: string;
+let otherId: string;
+let url: string;
+
+beforeEach(async () => {
+  matchId = `ws-${randomUUID()}`;
+  otherId = `ws-${randomUUID()}`;
+  await db.insert(matches).values([matchId, otherId].map(id => ({ id, status: "live", currentInnings: 1 })));
+  stopHub = attachBallHub(server, store);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Expected a TCP server");
+  url = `ws://127.0.0.1:${address.port}/ws`;
+});
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  stopHub();
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  await db.delete(balls).where(inArray(balls.matchId, [matchId, otherId]));
+  await db.delete(matches).where(inArray(matches.id, [matchId, otherId]));
+});
+
+afterAll(async () => pool.end());
+
+function connect(since = 0) {
+  const socket = new WebSocket(`${url}?matchId=${matchId}&since=${since}`);
+  const messages: { type: string; seq: number; matchId: string }[] = [];
+  socket.on("message", data => messages.push(JSON.parse(data.toString())));
+  return {
+    socket, messages,
+    async expectBalls(...seqs: number[]) {
+      await expect.poll(() => messages.map(message => message.seq), { timeout: 1000 }).toEqual(seqs);
+      for (const message of messages) expect(message).toMatchObject({ type: "ball", matchId });
+    }
+  };
+}
+
+function ball(seq: number, id = matchId): typeof balls.$inferInsert {
+  return {
+    matchId: id, seq, innings: Math.floor((seq - 1) / 120) % 2 + 1,
+    over: Math.floor((seq - 1) / 6) % 20, ballInOver: (seq - 1) % 6 + 1, batter: "A", bowler: "B",
+    runsBat: 1, extrasType: "none", extrasRuns: 0, isLegal: true, isWicket: false
+  };
+}
+
+it("shares the Express listener and replays only the requested match in ascending order", async () => {
+  await request(server).get("/api/health").expect(200, { status: "ok" });
+  await db.insert(balls).values([ball(3), ball(1), ball(1, otherId), ball(2)]);
+  const fan = connect();
+  await fan.expectBalls(1, 2, 3);
+  const { body } = await request(server).get(`/api/matches/${matchId}/balls`).expect(200);
+  expect(fan.messages).toEqual(body.balls.map((row: object) => ({ type: "ball", ...row })));
+});
+
+it("delivers committed simulator ticks to every live fan and excludes rolled-back rows", async () => {
+  const runner = createSimulatorRunner(pool, { matchId });
+  const a = connect();
+  await runner.tick();
+  await a.expectBalls(1);
+  await createSimulatorRunner(pool, { matchId: otherId }).tick();
+  let b!: ReturnType<typeof connect>;
+  await expect(db.transaction(async tx => {
+    await tx.insert(balls).values(ball(2));
+    b = connect();
+    await b.expectBalls(1);
+    throw new Error("rollback");
+  })).rejects.toThrow("rollback");
+  const saved = await runner.tick();
+  await Promise.all([a.expectBalls(1, 2), b.expectBalls(1, 2)]);
+  expect(a.messages[1]).toMatchObject(saved.ball);
+  expect(b.messages).toEqual(a.messages);
+});
+
+it("drains multiple pages of history before continuing from the last delivered row", async () => {
+  const seqs = Array.from({ length: 513 }, (_, index) => index + 1);
+  await db.insert(balls).values(seqs.map(seq => ball(seq)));
+  const fan = connect();
+  await fan.expectBalls(...seqs);
+  await db.insert(balls).values(ball(514));
+  await fan.expectBalls(...seqs, 514);
+});
+
+it("keeps the cursor while a socket has pending writes and catches up when it drains", async () => {
+  await db.insert(balls).values(ball(1));
+  const fan = connect();
+  await fan.expectBalls(1);
+  const backlog = vi.spyOn(WebSocket.prototype, "bufferedAmount", "get").mockReturnValue(1024 * 1024);
+  await db.insert(balls).values([ball(2), ball(3)]);
+  await vi.waitFor(() => expect(backlog).toHaveBeenCalled());
+  expect(fan.messages).toHaveLength(1);
+  backlog.mockRestore();
+  await fan.expectBalls(1, 2, 3);
+});
+
+it("resumes strictly after the last received seq and stays live", async () => {
+  const runner = createSimulatorRunner(pool, { matchId });
+  await runner.tick();
+  const first = connect();
+  await first.expectBalls(1);
+  first.socket.close();
+  await once(first.socket, "close");
+  await runner.tick();
+  await runner.tick();
+  const resumed = connect(first.messages[0].seq);
+  await resumed.expectBalls(2, 3);
+  await runner.tick();
+  await resumed.expectBalls(2, 3, 4);
+});
+
+it("preserves commits made after the replay snapshot but before its delivery", async () => {
+  const runner = createSimulatorRunner(pool, { matchId });
+  await runner.tick();
+  await runner.tick();
+  const read = store.after;
+  let release!: () => void;
+  let captured!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const snapshot = new Promise<void>(resolve => { captured = resolve; });
+  vi.spyOn(store, "after").mockImplementationOnce(async (...args) => {
+    const rows = await read(...args);
+    captured();
+    await gate;
+    return rows;
+  });
+  const fan = connect();
+  await snapshot;
+  try {
+    const live = connect(2);
+    await runner.tick();
+    await runner.tick();
+    await live.expectBalls(3, 4);
+    expect(fan.messages).toEqual([]);
+  } finally {
+    release();
+  }
+  await fan.expectBalls(1, 2, 3, 4);
+  await runner.tick();
+  await fan.expectBalls(1, 2, 3, 4, 5);
+});
+
+it("closes malformed subscriptions and unknown matches with policy violation", async () => {
+  const match = `matchId=${matchId}`;
+  for (const query of [
+    "since=0", "matchId=&since=0", `matchId=missing-${matchId}&since=0`, `${match}&${match}&since=0`,
+    match, ...["", "-1", "1.5", "1e2", "abc", "2147483648", "1&since=2", "0?1"].map(s => `${match}&since=${s}`)
+  ]) {
+    const socket = new WebSocket(`${url}?${query}`);
+    const [code] = await once(socket, "close", { signal: AbortSignal.timeout(1000) });
+    expect(code, query).toBe(1008);
+  }
+});
+
+it("closes a failed replay with a server error and allows a fresh connection", async () => {
+  await db.insert(balls).values(ball(1));
+  vi.spyOn(store, "after").mockRejectedValueOnce(new Error("unavailable"));
+  const fan = connect();
+  const [code] = await once(fan.socket, "close");
+  expect(code).toBe(1011);
+  expect(fan.messages).toEqual([]);
+  await connect().expectBalls(1);
+});

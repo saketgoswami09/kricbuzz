@@ -15,6 +15,7 @@ export type MatchState = {
   balls: readonly Ball[];
   commentary?: ReadonlyMap<number, string>;
   initialInnings?: number;
+  match?: Match;
   leaderboard: "loading" | "error" | readonly LeaderboardEntry[];
   chat: readonly ChatMessage[];
 };
@@ -56,13 +57,14 @@ export function followDemo(publish: (state: MatchState) => void) {
   let commentary = new Map<number, string>();
   let historyEnd = 0;
   let initialInnings: number | undefined;
+  let match: Match | undefined;
   let connection: MatchState["connection"] = "loading";
   let leaderboard: MatchState["leaderboard"] = "loading";
   let chat: ChatMessage[] = [];
   const cursor = () => balls.at(-1)?.seq ?? 0;
   function update(status = connection) {
     connection = status;
-    publish({ matches: matchIds, balls, commentary, initialInnings, connection, leaderboard, chat });
+    publish({ matches: matchIds, match, balls, commentary, initialInnings, connection, leaderboard, chat });
   }
 
   async function loadLeaderboard() {
@@ -174,7 +176,7 @@ export function followDemo(publish: (state: MatchState) => void) {
       const matches = await get<Match[]>("/api/matches", signal);
       if (signal.aborted) return;
       matchIds = matches.map(row => row.id);
-      const match = matches.find(row => row.id === matchId);
+      match = matches.find(row => row.id === matchId);
       if (!match || !validInnings(match.currentInnings)) throw new Error("Match unavailable");
       const saved: Ball[] = [];
       for (const ball of history.balls) {
@@ -185,7 +187,7 @@ export function followDemo(publish: (state: MatchState) => void) {
       }
       historyEnd = history.balls.at(-1)?.seq ?? 0;
       balls = saved;
-      initialInnings = match.currentInnings;
+      initialInnings = match.lastSeq === undefined ? match.currentInnings : undefined;
       window.addEventListener("offline", pause, { signal });
       window.addEventListener("online", () => {
         if (socket) return;

@@ -5,10 +5,10 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import type { PublishBall } from "./ballEvents.js";
 import type { PublishCommentary } from "./commentary.js";
-import { computeScore } from "./computeScore.js";
+import { computeScore, countsAsWicket } from "./computeScore.js";
 import { recoverInnings } from "./matchInnings.js";
 import { balls, matches } from "./schema.js";
-import { createInitialState, createSeededRng, generateBall, isChase } from "./simulator.js";
+import { battingOrder, createInitialState, createSeededRng, generateBall, isChase } from "./simulator.js";
 import type { GeneratedBall, SimulatorState } from "./simulator.js";
 
 export class MatchNotFoundError extends Error {}
@@ -17,10 +17,21 @@ async function recoverState(tx: NodePgDatabase, matchId: string, innings: number
   const chase = isChase(innings);
   const saved = await tx.select().from(balls).where(and(
     eq(balls.matchId, matchId), inArray(balls.innings, chase ? [innings - 1, innings] : [innings])
-  ));
-  const { runs, wickets, legalBalls } = computeScore(saved.filter(ball => ball.innings === innings));
+  )).orderBy(balls.seq);
+  const active = saved.filter(ball => ball.innings === innings);
+  const { runs, wickets, legalBalls } = computeScore(active);
   const target = chase ? computeScore(saved.filter(ball => ball.innings === innings - 1)).runs + 1 : null;
-  return { innings, runs, wickets, legalBalls, target };
+  const order = battingOrder(innings);
+  const dismissed = new Set(active.filter(countsAsWicket).map(ball => ball.batter)
+    .filter(name => order.includes(name)));
+  // Legacy placeholder dismissals consume positions in the original batting order.
+  const available = order.filter(name => !dismissed.has(name)).slice(wickets - dismissed.size);
+  const batter = active.at(-1)?.batter;
+  if (batter && available.includes(batter)) {
+    available.splice(available.indexOf(batter), 1);
+    available.unshift(batter);
+  }
+  return { innings, runs, wickets, legalBalls, target, lineup: available };
 }
 
 export function createSimulatorRunner(pool: Pool, options: {

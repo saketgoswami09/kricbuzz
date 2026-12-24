@@ -38,7 +38,7 @@ export function createApp(pool: Pool, publish?: PublishBall, services: Partial<C
 
   app.get("/api/matches", async (_req, res) => {
     const current = await store.activeMatches();
-    res.json(current.map(({ match, score }) => ({ ...match, score })));
+    res.json(current.map(({ match, lastBall, ...state }) => ({ ...match, ...state })));
   });
 
   app.get("/api/matches/:id/balls", async (req, res) => {

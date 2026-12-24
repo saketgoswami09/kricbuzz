@@ -1,5 +1,4 @@
-import { computeScore, type Score } from "../../server/src/computeScore";
-import { advanceState, isChase } from "../../server/src/simulator";
+import { demoTeams, matchState, type MatchSnapshot } from "../../server/src/matchState";
 import type { balls, matches } from "../../server/src/schema";
 
 type JsonRow<T> = Omit<T, "createdAt"> & { createdAt: string };
@@ -9,36 +8,21 @@ export const matchId = selected && selected !== "." && selected !== ".." ? selec
 export const matchPath = `/api/matches/${encodeURIComponent(matchId)}` as const;
 
 export type Ball = JsonRow<typeof balls.$inferSelect>;
-export type Match = JsonRow<typeof matches.$inferSelect> & { score: Score };
+export type Match = JsonRow<typeof matches.$inferSelect> & MatchSnapshot;
 
-function inningsStart(history: readonly Ball[], end: number) {
-  let start = end;
-  while (start > 0 && history[start - 1].innings === history[end - 1].innings) start--;
-  return start;
+export function currentInnings(history: readonly Ball[], initialInnings?: number, match?: Match) {
+  // HTTP can be ahead of history. Only use the snapshot at the same cursor.
+  const snapshot = match?.lastSeq === (history.at(-1)?.seq ?? 0)
+    ? match : matchState(history, match ?? demoTeams, initialInnings);
+  const innings = snapshot.currentInnings;
+  const overNumber = Math.floor(snapshot.score.legalBalls / 6);
+  const over: Ball[] = [];
+  for (let i = history.length - 1; i >= 0; i--) {
+    const ball = history[i];
+    if (ball.innings !== innings || ball.over !== overNumber) break;
+    over.unshift(ball);
+  }
+  return { ...snapshot, innings, over };
 }
 
-// HTTP supplies currentInnings. A live frame only identifies the innings just
-// played, so use the demo runner's transition rule for the last delivery.
-function afterDelivery(history: readonly Ball[], start: number) {
-  const last = history.at(-1)!;
-  const before = computeScore(history.slice(start, -1));
-  const target = isChase(last.innings) && start > 0
-    ? computeScore(history.slice(inningsStart(history, start), start)).runs + 1
-    : null;
-  return advanceState({
-    innings: last.innings, target,
-    runs: before.runs, wickets: before.wickets, legalBalls: before.legalBalls
-  }, { ...last, isWicket: computeScore([last]).wickets === 1 }).innings;
-}
-
-export function currentInnings(history: readonly Ball[], initialInnings?: number) {
-  const start = inningsStart(history, history.length);
-  const last = history.at(-1);
-  const innings = initialInnings ?? (last ? afterDelivery(history, start) : 1);
-  const deliveries = last?.innings === innings ? history.slice(start) : [];
-  const score = computeScore(deliveries);
-  const over = deliveries.filter(ball => ball.over === Math.floor(score.legalBalls / 6));
-  return { innings, score, over };
-}
-
-export { computeScore };
+export { computeScore } from "../../server/src/computeScore";

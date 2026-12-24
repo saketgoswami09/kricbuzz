@@ -13,6 +13,19 @@ function ball(seq: number, values: Partial<Ball> = {}): Ball {
 }
 
 describe("current innings", () => {
+  it("keeps the team names but ignores a snapshot ahead of the ball cursor", () => {
+    const history = [ball(1, { runsBat: 4 })];
+    const match = {
+      ...currentInnings(history), id: "demo", status: "live", createdAt: history[0].createdAt,
+      team1: "Lions", team2: "Tigers", lastSeq: 2, currentInnings: 2
+    };
+    expect(currentInnings(history, undefined, match)).toMatchObject({
+      innings: 1, battingTeam: "Lions", bowlingTeam: "Tigers", target: null
+    });
+    expect(currentInnings([...history, ball(2, { innings: 2 })], undefined, match))
+      .toMatchObject({ innings: 2, lastSeq: 2 });
+  });
+
   it("scores only the last contiguous innings and respects illegal deliveries", () => {
     const history = [
       ball(1, { runsBat: 6 }), ball(2, { innings: 2 }), ball(3, { innings: 3 }),

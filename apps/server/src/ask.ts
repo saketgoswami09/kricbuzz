@@ -4,7 +4,6 @@ import { computeScore } from "./computeScore.js";
 import type { LlmClient } from "./llm.js";
 
 type BallStore = ReturnType<typeof createBallStore>;
-type ActiveMatch = Awaited<ReturnType<BallStore["activeMatches"]>>[number];
 
 function parseQuestion(body: unknown) {
   if (!body || typeof body !== "object" || Object.keys(body).length !== 1 ||
@@ -18,10 +17,33 @@ function count(value: number, noun: string) {
   return `${value} ${noun}${value === 1 ? "" : "s"}`;
 }
 
+async function topScorerAnswers(store: BallStore, matchId: string) {
+  const leaders = await store.topScorers(matchId);
+  if (leaders === null) return null;
+  if (!leaders.length) return;
+  const total = count(leaders[0].runs, "run");
+  const names = leaders.map(row => row.batter!.trim());
+  if (names.length === 1) {
+    return [
+      `${names[0]} leads the current innings with ${total}.`,
+      `The top scorer in the current innings is ${names[0]} with ${total}.`
+    ];
+  }
+  const tied = `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return [
+    `${tied} are tied for the lead in the current innings with ${total} each.`,
+    `The top scorers in the current innings are ${tied}, with ${total} each.`
+  ];
+}
+
 // Match the whole question so a familiar keyword cannot turn a prediction,
 // historical question or injected instruction into a current-score request.
-function verifiedAnswers(question: string, { match, score, lastBall }: ActiveMatch) {
+async function verifiedAnswers(question: string, store: BallStore, matchId: string) {
   const query = question.toLowerCase().replace(/\s+/g, " ").replace(/[?.!]+$/, "");
+  if (query === "who is the top scorer") return topScorerAnswers(store, matchId);
+  const [active] = await store.activeMatches(matchId);
+  if (!active) return null;
+  const { match, score, lastBall } = active;
   const { runs, wickets, overs, legalBalls, runRate } = score;
   const innings = match.currentInnings;
   if (/^(?:(?:what is|what's|show me|tell me) )?(?:the )?(?:current |live |match )?score(?: (?:right )?now)?$/.test(query)) {
@@ -74,12 +96,11 @@ export function askHandler(store: BallStore, llm?: LlmClient): RequestHandler<{ 
       res.status(400).json({ error: "Invalid question" });
       return;
     }
-    const [active] = await store.activeMatches(req.params.id);
-    if (!active) {
+    const answers = await verifiedAnswers(question, store, req.params.id);
+    if (answers === null) {
       res.status(404).json({ error: "Match not found" });
       return;
     }
-    const answers = verifiedAnswers(question, active);
     if (!answers) {
       res.json({ answer: "I can't answer that from the stored match data." });
       return;

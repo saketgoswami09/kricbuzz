@@ -211,12 +211,12 @@ describe("Redis fan-out between independent servers", () => {
     expect((await tick).seq).toBe(2);
     await Promise.all([publish({ matchId, seq: 2 }), publish({ matchId, seq: 2 })]);
     await simulator.tick();
-    const third = { type: "commentary", seq: 3, text: "Demo Bowler 1 to Demo Batter 1, 1 run." };
+    const third = { type: "commentary", seq: 3, text: "Vikram Rao to Aarav Mehta, 1 run." };
     for (const fan of [local, remote]) {
       await expect.poll(() => fan.messages.slice(2)).toMatchObject([{ type: "ball", seq: 3 }, third]);
     }
     release();
-    const second = { type: "commentary", seq: 2, text: "No run as Demo Batter 1 faces Demo Bowler 1." };
+    const second = { type: "commentary", seq: 2, text: "No run as Aarav Mehta faces Vikram Rao." };
     for (const fan of [local, remote]) {
       await expect.poll(() => fan.messages.slice(3)).toEqual([third, second]);
       expect(fan.messages[1]).not.toHaveProperty("commentary");
@@ -288,7 +288,8 @@ describe("Redis fan-out between independent servers", () => {
         .set("Authorization", `Bearer ${body.token}`).expect(200);
       for (const fan of [local, a, b]) {
         await expect.poll(() => fan.messages.slice(1)).toMatchObject([
-          { type: "ball", seq: 2 }, { type: "commentary", seq: 2, text: "Demo Bowler 1 to Demo Batter 1, no run." }
+          { type: "ball", seq: 2, batter: "Aarav Mehta", bowler: "Vikram Rao" },
+          { type: "commentary", seq: 2, text: "Vikram Rao to Aarav Mehta, no run." }
         ]);
       }
       expect(reads).toHaveBeenCalledTimes(1);

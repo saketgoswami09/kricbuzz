@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { demoTeams } from "./matchState.js";
 import {
   boolean,
   check,
@@ -39,6 +40,8 @@ export const wicketTypeEnum = pgEnum("wicket_type", [
 export const matches = pgTable("matches", {
   id: text("id").primaryKey(),
   status: text("status").notNull(),
+  team1: text("team1").default(demoTeams.team1).notNull(),
+  team2: text("team2").default(demoTeams.team2).notNull(),
   currentInnings: integer("current_innings").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
 });

@@ -1,6 +1,6 @@
 # Krikbuzz Live
 
-Workspace scaffold for a real-time cricket match centre.
+Krikbuzz Live is a real-time cricket match centre with a continuously looping T20 demo.
 
 | Workspace | Intended stack |
 | --- | --- |
@@ -175,13 +175,44 @@ the `since` cursor.
 ## Public API and live balls
 
 - `GET /api/health` returns `{"status":"ok"}` without accessing the database.
-- `GET /api/matches` returns an array of match rows, each with a `score` computed
-  from its active innings' stored balls using `computeScore`. The new innings
-  has a zero score until its first ball. No scoreboard is persisted.
+- `GET /api/matches` returns an array of match rows with the active innings'
+  `score` and the two innings' match state. PostgreSQL stores the deliveries
+  and the current innings number. Both scores come from the deliveries.
 - `GET /api/matches/:id/balls?since=0` returns `{"balls":[...]}` ordered by `seq`,
   containing every ball strictly after the cursor. Omitting `since` defaults to
   `0`; invalid cursors return HTTP 400. Empty or unknown matches return an empty
   balls array.
+
+### Match state
+
+Apply migration `0006_match_teams` before starting the server and simulator.
+It adds `team1` and `team2` to `matches` and maps existing demo player
+placeholders to the sample squads according to innings and batting or bowling
+position. Restart any older simulator after the upgrade. Reload a client that
+already holds the old names to see the updated history.
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `status`, `createdAt`, `currentInnings` | Existing match metadata. The demo stays live and innings numbers increase across cycles. |
+| `team1`, `team2` | Persistent names in batting order. The demo uses Mumbai Mariners and Delhi Falcons. |
+| `battingTeam`, `bowlingTeam` | Teams for the active innings. The sides swap for the chase. |
+| `score` | Active innings' `runs`, `wickets`, `legalBalls`, `overs` and `runRate`. |
+| `inningsScores` | Two entries in batting order, each with `innings`, `battingTeam`, `bowlingTeam` and `score`. An unplayed innings starts at zero. |
+| `target`, `runsNeeded` | First innings total plus one and the remaining runs to reach it. Both are null outside the chase. |
+| `ballsRemaining` | Legal deliveries left in the active innings, starting at 120. |
+| `currentRunRate`, `requiredRunRate` | Runs per over rounded to two decimals. Current rate is zero before the first legal ball. Required rate is null outside an active chase. |
+| `result` | Null during play. A completed cycle returns `{"type":"tie"}` or a win with `winner` and a margin in `runs` or `wickets`. |
+| `lastSeq` | Last ball included in the snapshot, or zero for an empty match. |
+
+For example, a chase of 151 at 100/3 after 15 overs needs 51 runs from
+30 legal balls. The current rate is 6.67 and the required rate is 10.20.
+Wides and no-balls add runs without reducing the number of balls remaining.
+
+The last ball of the chase advances `currentInnings` immediately. Until the
+next opening ball, `inningsScores` and `result` show the completed cycle,
+while `score` and the prediction target refer to the new innings. The dashboard
+uses the HTTP snapshot when `lastSeq` matches its ball cursor and derives
+subsequent updates from the ordered feed using the same scoring rules.
 
 ### Match questions
 
@@ -199,7 +230,13 @@ It recognizes a limited set of English phrasings. Unsupported questions and
 requests for a delivery before the first ball of the innings return HTTP 200
 with `{"answer":"I can't answer that from the stored match data."}`.
 
-The server reads the same PostgreSQL snapshot as the scoreboard and builds
+“Who is the top scorer?” gives the current innings leader's name and batting
+run total. PostgreSQL sums runs off the bat for each batter, including runs
+off a no-ball. Extras are excluded. The answer names every tied leader and
+gives their shared total. The server returns the same refusal if nobody has
+scored a batting run or the recorded runs cannot be attributed to a named batter.
+
+The server uses the scoreboard's current innings filter in PostgreSQL and builds
 two phrasings from the relevant facts. Groq can select either wording.
 The server uses the first wording if configuration is missing, the provider
 fails or the model returns anything outside those choices. Unsupported
@@ -220,7 +257,7 @@ close with code `1008`. Database failures close with code `1011`.
 Each match subscription can receive a separate WebSocket frame like this one.
 
 ```json
-{"type":"commentary","seq":123,"text":"Demo Bowler 1 to Demo Batter 1, 2 runs."}
+{"type":"commentary","seq":123,"text":"Vikram Rao to Aarav Mehta, 2 runs."}
 ```
 
 Match the line to the ball by `seq`. A line can arrive after later deliveries.
@@ -243,12 +280,23 @@ loading, the hub holds it until the ball is sent. Each socket can hold up to
 
 ### Continuous innings and restart recovery
 
-The demo plays consecutive pairs of innings. Each even-numbered innings
-chases the preceding odd-numbered innings' total plus one. The final ball
-of an innings and the new `currentInnings` commit together. On restart the
-runner reads that number, computes the active score from its deliveries and
-recovers the chase target from the preceding innings when needed. The next
-sequence follows the last saved ball.
+The demo plays consecutive pairs of innings. Each innings ends at 20 overs
+or 10 counted wickets. The chase also ends as soon as the target is reached,
+including on an illegal delivery. The chasing side wins by wickets remaining.
+If the chase ends short, the first side wins by the difference in runs.
+Level scores at completion produce a tie. The shared `t20` limits in
+`apps/server/src/simulator.ts` govern the runner, match state and prediction UI.
+
+Each side has a fixed sample squad of 11. The last five players bowl in
+rotation by over. One batter faces deliveries until a counted dismissal,
+then the next available player takes over. Strike rotation and free hits
+are outside this model. The names travel in the existing `batter` and
+`bowler` fields on HTTP and WebSocket balls.
+
+The final delivery and the new `currentInnings` commit together. On restart
+the runner recovers the score, target, current batter and dismissed players
+from the saved rows. Each innings starts with a fresh lineup and over 0.
+The next sequence follows the last saved ball across all cycles.
 
 For older histories with alternating 1 and 2 labels, the first upgraded tick
 or a prediction for innings 3 or later numbers each consecutive innings in

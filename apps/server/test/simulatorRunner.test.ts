@@ -4,7 +4,7 @@ import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { balls, matches } from "../src/schema.js";
-import { createInitialState, createSeededRng, generateBall } from "../src/simulator.js";
+import { createInitialState, createSeededRng, generateBall, squads } from "../src/simulator.js";
 import { createSimulatorRunner, runSimulator } from "../src/simulatorRunner.js";
 import { createApp } from "../src/app.js";
 import request from "supertest";
@@ -17,6 +17,58 @@ const db = drizzle(pool);
 afterAll(async () => pool.end());
 
 describe("simulator runner", () => {
+  it("uses saved player identities across restarts and skips an earlier dismissal in the lineup", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+    try {
+      const dismissal = generateBall(createInitialState(), () => 0.93).ball;
+      const [first, second, third] = squads[0];
+      await db.insert(balls).values([
+        { ...dismissal, matchId, seq: 1, batter: second },
+        { ...dismissal, matchId, seq: 2, batter: first, ballInOver: 2,
+          extrasType: "no_ball", extrasRuns: 1, isLegal: false }
+      ]);
+      const tick = () => createSimulatorRunner(pool, { matchId }).tick();
+      expect(await tick()).toMatchObject({ seq: 3, ball: { batter: first, ballInOver: 2 } });
+      await db.insert(balls).values({ ...dismissal, matchId, seq: 4, batter: first, ballInOver: 3 });
+      expect(await tick()).toMatchObject({ seq: 5, ball: { batter: third, ballInOver: 4 } });
+    } finally {
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
+
+  it("recovers a dismissed player and the chase, then resets the lineup after a win", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 2 });
+    try {
+      const first = generateBall(createInitialState(), () => 0).ball;
+      const dismissal = generateBall(createInitialState(2), () => 0.93).ball;
+      await db.insert(balls).values([
+        { ...first, matchId, seq: 1, runsBat: 1 },
+        { ...dismissal, matchId, seq: 2 },
+        { ...dismissal, matchId, seq: 3, isLegal: false, extrasRuns: 1, extrasType: "no_ball",
+          batter: squads[1][1], ballInOver: 2 }
+      ]);
+      const tick = () => createSimulatorRunner(pool, { matchId }).tick();
+      const snapshot = async () => {
+        const { body } = await request(createApp(pool)).get("/api/matches").expect(200);
+        return body.find((row: { id: string }) => row.id === matchId);
+      };
+      expect(await snapshot()).toMatchObject({ target: 2, currentInnings: 2, runsNeeded: 1, result: null });
+      expect(await tick()).toMatchObject({ seq: 4, ball: { batter: squads[1][1], bowler: squads[0][6] } });
+      expect(await snapshot()).toMatchObject({
+        currentInnings: 3, score: { runs: 0 }, result: { type: "win", winner: "Delhi Falcons", wickets: 9 },
+        inningsScores: [{ innings: 1, score: { runs: 1 } }, { innings: 2, score: { wickets: 1 } }]
+      });
+      expect(await tick()).toMatchObject({ seq: 5, ball: { innings: 3, batter: squads[0][0], over: 0 } });
+      expect(await snapshot()).toMatchObject({ result: null, currentInnings: 3 });
+    } finally {
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
+
   it("keeps consecutive commits within three seconds when a later transaction takes longer", async () => {
     const matchId = `sim-${randomUUID()}`;
     await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });

@@ -60,7 +60,7 @@ it("posts a trimmed guest question once and shows loading until the answer arriv
   expect(submit.disabled).toBe(false);
 });
 
-it.each(["What's the current score?", "What is the run rate?", "Who bowled the last ball?"])(
+it.each(["What's the current score?", "What is the run rate?", "Who bowled the last ball?", "Who is the top scorer?"])(
   "asks the documented example %s in one click", async question => {
     request.mockResolvedValueOnce(Response.json({ answer: "Server answer" }));
     const example = [...panel.querySelectorAll("button")].find(button => button.textContent === question);

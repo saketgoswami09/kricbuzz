@@ -1,7 +1,9 @@
 import { matchPath } from "./match";
 import { useState } from "react";
 
-const examples = ["What's the current score?", "What is the run rate?", "Who bowled the last ball?"];
+const examples = [
+  "What's the current score?", "What is the run rate?", "Who bowled the last ball?", "Who is the top scorer?"
+];
 
 export function AskMatch() {
   const [draft, setDraft] = useState("");

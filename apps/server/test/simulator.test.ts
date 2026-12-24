@@ -1,7 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { createInitialState, createSeededRng, generateBall } from "../src/simulator.js";
+import { createInitialState, createSeededRng, generateBall, squads } from "../src/simulator.js";
 
 describe("generateBall", () => {
+  it("uses the opposing squads, replaces each dismissed batter and resets the order next cycle", () => {
+    let state = createInitialState();
+    for (const innings of [1, 2, 3]) {
+      const batting = squads[(innings - 1) % 2];
+      const bowling = squads[innings % 2];
+      expect(new Set(batting).size).toBe(11);
+      expect(batting.some(player => bowling.includes(player))).toBe(false);
+      const dismissed = new Set<string>();
+      for (let wicket = 0; wicket < 10; wicket++) {
+        const { ball, state: next } = generateBall(state, () => 0.93);
+        expect(ball).toMatchObject({ innings, batter: batting[wicket], isWicket: true });
+        expect(bowling).toContain(ball.bowler);
+        expect(dismissed.has(ball.batter)).toBe(false);
+        dismissed.add(ball.batter);
+        state = next;
+      }
+    }
+  });
+
+  it.each([0.96, 0.99])("can win with an illegal delivery at the last legal ball slot (%s)", roll => {
+    const state = { ...createInitialState(2), legalBalls: 119, runs: 8, target: 9 };
+    const next = generateBall(state, () => roll);
+    expect(next.ball).toMatchObject({ isLegal: false, over: 19, ballInOver: 6 });
+    expect(next.state.innings).toBe(3);
+  });
+
   it("never assigns more than six legal balls to an over", () => {
     let state = createInitialState();
     const rng = createSeededRng(42);

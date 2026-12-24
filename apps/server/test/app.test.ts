@@ -62,11 +62,51 @@ describe("read-only match API", () => {
 
   it("lists matches with metadata and a zero score when the current innings has no balls", async () => {
     await db.insert(balls).values(ball(1, { innings: 1, runsBat: 6 }));
-    expect(await matchFromApi()).toEqual({
+    expect(await matchFromApi()).toMatchObject({
       id: matchId, status: "live", currentInnings: 2,
-      createdAt: expect.any(String), score: zeroScore
+      createdAt: expect.any(String), score: zeroScore,
+      team1: "Mumbai Mariners", team2: "Delhi Falcons",
+      battingTeam: "Delhi Falcons", bowlingTeam: "Mumbai Mariners",
+      inningsScores: [
+        { innings: 1, battingTeam: "Mumbai Mariners", bowlingTeam: "Delhi Falcons", score: { runs: 6 } },
+        { innings: 2, battingTeam: "Delhi Falcons", bowlingTeam: "Mumbai Mariners", score: zeroScore }
+      ],
+      target: 7, runsNeeded: 7, ballsRemaining: 120, currentRunRate: 0, requiredRunRate: 0.35,
+      result: null, lastSeq: 1
     });
     expect(await matchFromApi(otherId)).toMatchObject({ id: otherId, score: zeroScore });
+  });
+
+  it("reports the chase equation without declaring a winner at level scores", async () => {
+    await db.insert(balls).values([
+      ball(1, { innings: 1, runsBat: 6 }),
+      ball(2, { runsBat: 4 }),
+      ball(3, { runsBat: 0, extrasType: "wide", extrasRuns: 1, isLegal: false }),
+      ball(4, { runsBat: 0, extrasType: "no_ball", extrasRuns: 1, isLegal: false })
+    ]);
+    expect(await matchFromApi()).toMatchObject({
+      target: 7, runsNeeded: 1, ballsRemaining: 119, currentRunRate: 36, requiredRunRate: 0.05,
+      result: null, lastSeq: 4
+    });
+  });
+
+  it.each([
+    { runs: 6, wickets: 0, result: { type: "tie" } },
+    { runs: 4, wickets: 0, result: { type: "win", winner: "Mumbai Mariners", runs: 2 } },
+    { runs: 4, wickets: 10, result: { type: "win", winner: "Mumbai Mariners", runs: 2 } },
+    { runs: 7, wickets: 0, result: { type: "win", winner: "Delhi Falcons", wickets: 10 } }
+  ])("returns the completed result for $runs runs and $wickets wickets", async ({ runs, wickets, result }) => {
+    const chase = Array.from({ length: wickets || 120 }, (_, i) => ball(i + 2, {
+      runsBat: i === 0 ? Math.min(6, runs) : i === 119 ? Math.max(0, runs - 6) : 0,
+      isWicket: wickets > 0, wicketType: wickets ? "caught" : null,
+      over: Math.floor(i / 6), ballInOver: i % 6 + 1
+    }));
+    await db.insert(balls).values([ball(1, { innings: 1, runsBat: 6 }), ...chase]);
+    await db.update(matches).set({ currentInnings: 3 }).where(eq(matches.id, matchId));
+    expect(await matchFromApi()).toMatchObject({
+      result, requiredRunRate: null, score: zeroScore,
+      inningsScores: [{ innings: 1, score: { runs: 6 } }, { innings: 2, score: { runs, wickets } }]
+    });
   });
 
   it("computes the current innings only, using isLegal and the existing wicket rules", async () => {
@@ -96,9 +136,12 @@ describe("read-only match API", () => {
       ball(1, { innings: 1, runsBat: 6 }), ball(2, { runsBat: 6 }),
       ball(3, { innings: 1, runsBat: 4 }), ball(4, { runsBat: 2 })
     ]);
-    expect((await matchFromApi()).score.runs).toBe(2);
+    expect(await matchFromApi()).toMatchObject({ score: { runs: 2 }, target: 5 });
     await db.update(matches).set({ currentInnings: 1 }).where(eq(matches.id, matchId));
-    expect((await matchFromApi()).score).toEqual(zeroScore);
+    expect(await matchFromApi()).toMatchObject({
+      score: zeroScore, result: null, target: null, runsNeeded: null, requiredRunRate: null,
+      ballsRemaining: 120, battingTeam: "Mumbai Mariners", bowlingTeam: "Delhi Falcons"
+    });
   });
 
   it("uses only the active innings across cycles and starts the next one empty", async () => {
@@ -112,7 +155,11 @@ describe("read-only match API", () => {
     });
     // The runner advances currentInnings before the next innings' first ball.
     await db.update(matches).set({ currentInnings: 5 }).where(eq(matches.id, matchId));
-    expect((await matchFromApi()).score).toEqual(zeroScore);
+    expect(await matchFromApi()).toMatchObject({
+      score: zeroScore, result: null, target: null, inningsScores: [
+        { innings: 5, score: zeroScore }, { innings: 6, score: zeroScore }
+      ]
+    });
     await db.insert(balls).values(ball(5, { innings: 5, runsBat: 1 }));
     expect((await matchFromApi()).score.runs).toBe(1);
   });

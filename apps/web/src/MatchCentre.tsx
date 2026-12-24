@@ -60,8 +60,10 @@ function matchName(id: string) {
   return id === "demo" ? "Demo match" : id;
 }
 
-function MatchList({ state, open }: { state: MatchState; open: () => void }) {
-  const { innings, score } = currentInnings(state.balls, state.initialInnings);
+function MatchList({ state, current, open }: {
+  state: MatchState; current: ReturnType<typeof currentInnings>; open: () => void
+}) {
+  const { innings, score } = current;
   return (
     <section aria-labelledby="matches-title" className="mx-auto max-w-2xl px-3 py-4">
       <h1 id="matches-title" className="mb-4">Matches</h1>
@@ -70,7 +72,7 @@ function MatchList({ state, open }: { state: MatchState; open: () => void }) {
           <button key={id} className="w-full rounded-xl border border-rule bg-white p-5 text-left hover:border-grass" onClick={open}>
             <span className="flex items-center justify-between font-bold">{matchName(id)}<Status connection={state.connection} /></span>
             <span className="mt-3 flex items-baseline gap-2 border-t border-rule pt-3 text-sm text-muted">
-              {inningsLabel(innings)}
+              {current.battingTeam} · {inningsLabel(innings)}
               <strong className="ml-auto text-2xl text-ink">{score.runs}/{score.wickets}</strong>
               {score.overs} overs
             </span>
@@ -110,6 +112,45 @@ function inningsLabel(innings: number) {
   return `${innings}${suffix} innings`;
 }
 
+function count(value: number, unit: string) {
+  return `${value} ${unit}${value === 1 ? "" : "s"}`;
+}
+
+function MatchSummary({ current }: { current: ReturnType<typeof currentInnings> }) {
+  const { result, target, runsNeeded, ballsRemaining, requiredRunRate, inningsScores } = current;
+  return (
+    <div className="border-t border-rule px-4 py-3 text-sm md:px-6" aria-live="polite">
+      <div className="grid grid-cols-2 gap-3">
+        {inningsScores.map(({ innings, battingTeam, score }) => (
+          <div key={innings}>
+            <p className="font-semibold">{battingTeam}</p>
+            <p className="text-muted">
+              <strong className="text-ink">{score.runs}/{score.wickets}</strong> · {score.overs} overs
+            </p>
+          </div>
+        ))}
+      </div>
+      {result ? (
+        <p className="mt-2 font-bold text-pitch">
+          {result.type === "tie" ? "Match tied" : `${result.winner} won by ${
+            "runs" in result ? count(result.runs, "run") : count(result.wickets, "wicket")
+          }`}
+        </p>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-muted">
+          <span>{current.battingTeam} batting · {current.bowlingTeam} bowling</span>
+          {target !== null && <strong className="text-ink">Target {target}</strong>}
+          <span>
+            {runsNeeded !== null && `${count(runsNeeded, "run")} needed from `}
+            {count(ballsRemaining, "ball")}{runsNeeded === null && " remaining"}
+          </span>
+          {requiredRunRate !== null && <span>Required rate {requiredRunRate.toFixed(2)}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<typeof currentInnings> }) {
   const { innings, score } = current;
   const recent = state.balls.slice(-8);
@@ -132,7 +173,7 @@ function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<
             <p className="text-xs font-medium text-muted">Overs</p>
           </div>
           <div>
-            <p className="text-xl font-bold md:text-2xl">{score.runRate.toFixed(2)}</p>
+            <p className="text-xl font-bold md:text-2xl">{current.currentRunRate.toFixed(2)}</p>
             <p className="text-xs font-medium text-muted">Run rate</p>
           </div>
         </div>
@@ -149,6 +190,7 @@ function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<
           </ol>
         </div>
       </div>
+      <MatchSummary current={current} />
       <div aria-label="Latest ball" className="flex min-h-14 flex-wrap items-center gap-x-2 md:gap-x-3 bg-mint px-4 py-2 text-sm md:px-6">
         <span className="text-xs font-bold tracking-wide text-pitch uppercase">Last ball</span>
         {last && result ? <>
@@ -329,7 +371,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
   const login = () => loginRef.current?.click();
   const [view, setView] = useState<View>("Live");
   const { connection } = state;
-  const current = currentInnings(state.balls, state.initialInnings);
+  const current = currentInnings(state.balls, state.initialInnings, state.match);
   const visibility = (panel: View) => view === panel ? "min-w-0" : "hidden min-w-0 md:block";
   function select(next: View) {
     setView(next);
@@ -355,7 +397,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
             </section>
           ) : (
             <>
-              {view === "Matches" && <MatchList state={state} open={() => select("Live")} />}
+              {view === "Matches" && <MatchList state={state} current={current} open={() => select("Live")} />}
               <div hidden={view === "Matches"}>
                 <ScoreCard current={current} state={state} />
                 {connection !== "live" && (

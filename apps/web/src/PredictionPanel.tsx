@@ -1,6 +1,7 @@
 import { matchPath } from "./match";
 import { useState, type FormEvent } from "react";
 import type { predictions } from "../../server/src/schema";
+import { t20 } from "../../server/src/simulator";
 import { authenticatedPost } from "./auth";
 import type { currentInnings } from "./match";
 
@@ -58,7 +59,7 @@ function FanPrediction({ target, live }: { target: Target; live: boolean }) {
   const [feedback, setFeedback] = useState<Feedback>();
   const label = `Innings ${target.innings} · Over ${target.over + 1}`;
   const pending = feedback?.status === "pending";
-  const finalOverStarted = target.over >= 20;
+  const finalOverStarted = target.over >= t20.overs;
   const closed = feedback?.target === label && (feedback.status === "saved" || feedback.status === "locked");
 
   async function submit(bucket: Bucket) {

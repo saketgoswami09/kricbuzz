@@ -17,6 +17,31 @@ function render(connection: MatchState["connection"], balls: Ball[] = [], panels
 }
 
 describe("match centre", () => {
+  it("shows both scores and the chase equation, then the result until the next opening ball", () => {
+    const chase = { ...delivery, id: 2, seq: 2, innings: 2, runsBat: 2 };
+    const live = render("live", [delivery, chase]);
+    expect(live).toContain("Mumbai Mariners");
+    expect(live).toContain("Delhi Falcons");
+    expect(live).toContain("Target 5");
+    expect(live).toContain("3 runs needed from 119 balls");
+    expect(live).toContain("Required rate 0.15");
+    expect(live).not.toContain("won by");
+    const winning = { ...chase, id: 3, seq: 3, runsBat: 4 };
+    const completed = render("live", [delivery, chase, winning]);
+    expect(completed).toContain("Delhi Falcons won by 10 wickets");
+    expect(completed).toContain("6/0");
+    expect(completed).toContain("4/0");
+    expect(render("live", [delivery, chase, winning, { ...delivery, id: 4, seq: 4, innings: 3 }]))
+      .not.toContain("won by");
+  });
+
+  it("shows a tie on the last legal delivery after a reload", () => {
+    const chase = Array.from({ length: 120 }, (_, i) => ({
+      ...delivery, seq: i + 2, innings: 2, runsBat: i === 0 ? 4 : 0
+    }));
+    expect(render("live", [delivery, ...chase], { initialInnings: 3 })).toContain("Match tied");
+  });
+
   it("shows leaderboard loading, empty and failure states independently of the score", () => {
     expect(render("live")).toContain("Loading leaderboard");
     expect(render("live", [], { leaderboard: [] })).toContain("No scored predictions yet");

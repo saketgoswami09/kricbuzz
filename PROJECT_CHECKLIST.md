@@ -113,6 +113,26 @@ Verified with simulator, restart, prediction, HTTP and client regression tests.
 Recovery preserved all 574 deliveries in a rolled-back copy of the local demo
 history. The full suite and both workspace typechecks passed.
 
+## T20 match structure and sample squads
+
+- [x] Persist both team names and assign the batting and bowling sides for each innings.
+- [x] End innings at 120 legal balls or 10 counted wickets and finish a chase immediately on reaching the target.
+- [x] Derive both scores, the chase equation, run rates and the result from saved deliveries. Show the completed pair until the next opening delivery.
+- [x] Keep the demo live with consecutive ball sequences and unique innings and over identities for predictions.
+- [x] Use opposing sample squads, replace dismissed batters and recover player availability after restarts. Reset the lineup for each innings.
+- [x] Display both teams and scores, the target, runs and balls remaining, required rate and result on the dashboard.
+
+Verified with 118 focused tests, the full suite of 178 server and 86 web
+tests, both workspace typechecks and the production web build. Regression
+cases covered ties, wins by runs and wickets, illegal deliveries, a level
+score during an active chase, restart recovery and prediction isolation.
+
+Migration `0006_match_teams` preserved the non-player fields of the first
+2,872 local demo balls. After switching runners, a check of 2,917 rows across
+24 innings confirmed consecutive sequences, squad membership and batting
+order. A live WebSocket subscription then received three consecutive balls
+with the new names.
+
 ## Fan chat backend
 
 - [x] Require a valid fan session and validate the match and message body.
@@ -133,12 +153,15 @@ match isolation, and ball replay for a later connection without earlier chat.
 
 - [x] Accept public questions with a bounded JSON body and return an answer string.
 - [x] Use PostgreSQL and the scoreboard's innings rules for score and last-delivery questions.
+- [x] Answer “Who is the top scorer?” with every current innings leader and their batting runs. Refuse when there are no batting runs or a score cannot be verified.
 - [x] Refuse unsupported questions and missing delivery facts before calling Groq.
 - [x] Accept only verified answer phrasings and fall back to a SQL-derived answer on provider failure.
 
 Verified with PostgreSQL, Vitest and Supertest using an injected fake and mocked
 Groq HTTP responses. Tests covered match isolation, innings changes, illegal
 deliveries, malformed input, timeouts, rate limits and invented claims.
+Top scorer tests covered ties, extras, runs off a no-ball, reused innings
+numbers, missing batter names and rejection of an unsupported model claim.
 
 ## Client chat
 
@@ -153,6 +176,7 @@ Verified with Vitest and jsdom, including an event arriving before the empty
 ## Client match questions
 
 - [x] Let guests submit a question or choose a README example without a Bearer token.
+- [x] Submit “Who is the top scorer?” in one click and display the returned answer, verified with Vitest and jsdom.
 - [x] Show the returned answer or refusal and block repeat submissions while waiting.
 - [x] Reject empty and overlong questions and retain the question for retry after network or server errors.
 

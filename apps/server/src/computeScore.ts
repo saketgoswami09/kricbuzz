@@ -8,6 +8,14 @@ export type Score = {
   runRate: number;
 };
 
+export function countsAsWicket(ball: BallRow) {
+  return ball.isWicket && (
+    ball.isLegal ||
+    (ball.extrasType === "no_ball" && ball.wicketType === "run_out") ||
+    (ball.extrasType === "wide" && (ball.wicketType === "stumped" || ball.wicketType === "run_out"))
+  );
+}
+
 export function computeScore(balls: readonly BallRow[]): Score {
   let runs = 0;
   let wickets = 0;
@@ -17,11 +25,7 @@ export function computeScore(balls: readonly BallRow[]): Score {
     runs += ball.runsBat + ball.extrasRuns;
     if (ball.isLegal) legalBalls++;
 
-    if (ball.isWicket && (
-      ball.isLegal ||
-      (ball.extrasType === "no_ball" && ball.wicketType === "run_out") ||
-      (ball.extrasType === "wide" && (ball.wicketType === "stumped" || ball.wicketType === "run_out"))
-    )) wickets++;
+    if (countsAsWicket(ball)) wickets++;
   }
 
   return {

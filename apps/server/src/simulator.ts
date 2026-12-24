@@ -1,4 +1,17 @@
 import type { balls } from "./schema.js";
+import { countsAsWicket } from "./computeScore.js";
+
+export const t20 = { overs: 20, wickets: 10 };
+export const squads = [
+  [
+    "Aarav Mehta", "Rohan Shah", "Ishan Kale", "Dev Patel", "Manav Joshi", "Yash Desai",
+    "Kunal Rao", "Nikhil Naik", "Sahil More", "Aditya Sen", "Om Bhat"
+  ],
+  [
+    "Kabir Singh", "Arjun Khanna", "Neel Verma", "Rahul Sethi", "Sameer Gill", "Varun Anand",
+    "Vikram Rao", "Ankit Nair", "Rishi Das", "Mohit Jain", "Aman Malik"
+  ]
+];
 
 export type SimulatorState = {
   innings: number;
@@ -6,10 +19,11 @@ export type SimulatorState = {
   wickets: number;
   runs: number;
   target: number | null;
+  lineup?: readonly string[];
 };
 
 export type GeneratedBall = Pick<
-  typeof balls.$inferInsert,
+  typeof balls.$inferSelect,
   "innings" | "over" | "ballInOver" | "batter" | "bowler" |
   "runsBat" | "extrasType" | "extrasRuns" | "isLegal" | "isWicket" | "wicketType"
 >;
@@ -22,6 +36,10 @@ export function createInitialState(innings = 1): SimulatorState {
 
 export function isChase(innings: number) {
   return innings % 2 === 0;
+}
+
+export function battingOrder(innings: number) {
+  return squads[(innings - 1) % 2];
 }
 
 export function createSeededRng(seed: number, draws = 0): Rng {
@@ -37,29 +55,41 @@ export function createSeededRng(seed: number, draws = 0): Rng {
   };
 }
 
+export function inningsComplete(score: Pick<SimulatorState, "legalBalls" | "wickets" | "runs">, target: number | null) {
+  return score.wickets >= t20.wickets || score.legalBalls >= t20.overs * 6 ||
+    (target !== null && score.runs >= target);
+}
+
 export function advanceState(state: SimulatorState, ball: GeneratedBall): SimulatorState {
   const legalBalls = state.legalBalls + Number(ball.isLegal);
-  const wickets = state.wickets + Number(ball.isWicket);
+  const dismissed = countsAsWicket(ball);
+  const wickets = state.wickets + Number(dismissed);
   const runs = state.runs + ball.runsBat + ball.extrasRuns;
 
-  if (wickets >= 10 || legalBalls >= 120 || (isChase(state.innings) && runs >= (state.target ?? Infinity))) {
+  if (inningsComplete({ legalBalls, wickets, runs }, isChase(state.innings) ? state.target : null)) {
     const next = createInitialState(state.innings + 1);
     if (!isChase(state.innings)) next.target = runs + 1;
     return next;
   }
 
-  return { ...state, legalBalls, wickets, runs };
+  const lineup = availableBatters(state);
+  return { ...state, legalBalls, wickets, runs, lineup: dismissed ? lineup.slice(1) : lineup };
+}
+
+function availableBatters(state: SimulatorState) {
+  return state.lineup ?? battingOrder(state.innings).slice(state.wickets);
 }
 
 export function generateBall(state: SimulatorState, rng: Rng): { ball: GeneratedBall; state: SimulatorState } {
   const roll = rng();
   const over = Math.floor(state.legalBalls / 6);
+  const bowling = squads[state.innings % 2];
   const ball: GeneratedBall = {
     innings: state.innings,
     over,
     ballInOver: (state.legalBalls % 6) + 1,
-    batter: `Demo Batter ${state.wickets + 1}`,
-    bowler: `Demo Bowler ${(over % 5) + 1}`,
+    batter: availableBatters(state)[0],
+    bowler: bowling[6 + over % 5],
     runsBat: 0,
     extrasType: "none",
     extrasRuns: 0,

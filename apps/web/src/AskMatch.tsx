@@ -39,9 +39,9 @@ export function AskMatch() {
   }
 
   return (
-    <section aria-labelledby="ask-title">
-      <h2 id="ask-title" className="mb-3 text-xl font-semibold tracking-tight">Ask the match</h2>
-      <form className="panel space-y-3 p-4 text-sm" onSubmit={event => {
+    <section className="panel" aria-labelledby="ask-title">
+      <h2 id="ask-title" className="heading">Ask the match</h2>
+      <form className="space-y-3 p-4 text-sm" onSubmit={event => {
         event.preventDefault();
         void ask(draft);
       }}>
@@ -49,20 +49,19 @@ export function AskMatch() {
         <textarea id="ask-question" rows={2} value={draft} readOnly={pending} onChange={event => {
           setDraft(event.target.value);
           setFeedback(undefined);
-        }} className="block w-full resize-y rounded-lg border border-slate-500 bg-slate-950 px-3 py-2 text-base
-          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-200" />
+        }} className="field resize-y" />
         <button type="submit" disabled={pending}
-          className="min-h-11 rounded-lg bg-indigo-600 px-5 font-semibold hover:bg-indigo-500 disabled:opacity-60">
+          className="action">
           Ask
         </button>
-        {pending && <p role="status" className="text-slate-300">Asking…</p>}
+        {pending && <p role="status" className="text-muted">Asking…</p>}
         {feedback && <p role={feedback.error ? "alert" : "status"}
-          className={feedback.error ? "text-rose-300" : "wrap-anywhere text-slate-100"}>{feedback.text}</p>}
-        <div className="border-t border-white/10 pt-3">
-          <p className="font-medium text-slate-300">Try a question</p>
+          className={feedback.error ? "notice" : "rounded-md bg-mint p-3 wrap-anywhere text-ink"}>{feedback.text}</p>}
+        <div className="border-t border-rule pt-3">
+          <p className="font-medium text-muted">Try a question</p>
           {examples.map(question => (
             <button key={question} type="button" disabled={pending} onClick={() => void ask(question)}
-              className="block min-h-11 w-full text-left text-indigo-200 hover:underline disabled:opacity-60">
+              className="block min-h-11 w-full text-left text-pitch border-b border-rule last:border-none hover:underline disabled:opacity-60">
               {question}
             </button>
           ))}

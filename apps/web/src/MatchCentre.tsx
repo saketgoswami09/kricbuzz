@@ -45,7 +45,7 @@ function Navigation({ view, select }: { view: View; select: (next: View) => void
 }
 
 function Brand() {
-  return <div className="flex items-center gap-1.5 text-lg font-extrabold tracking-tight sm:text-2xl">
+  return <div className="flex shrink-0 items-center gap-1.5 text-lg font-extrabold tracking-tight sm:text-2xl">
     <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
       <circle cx="22" cy="18" r="16" fill="#00994e"/>
       <path d="M7 23Q26 22 27 3M12 31Q31 28 35 9" stroke="white" strokeWidth="2" fill="none"/>
@@ -124,10 +124,10 @@ function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<
         </div>
         <Status connection={state.connection} />
       </div>
-      <div className="grid items-center gap-4 px-4 py-4 md:grid-cols-[1fr_42%] md:px-6 md:py-5">
-        <div aria-live="polite" aria-atomic="true" className="flex items-center justify-between gap-2 md:justify-start md:gap-10">
+      <div className="grid items-center gap-4 px-4 py-4 md:grid-cols-[1fr_44%] lg:grid-cols-[1fr_42%] md:px-6 md:py-5">
+        <div aria-live="polite" aria-atomic="true" className="flex items-center justify-between gap-2 md:justify-start md:gap-4 lg:gap-10">
           <strong className="text-[clamp(2.5rem,11vw,3.75rem)] leading-none tracking-tighter">{score.runs}/{score.wickets}</strong>
-          <div className="border-l border-rule pl-4 md:pl-8">
+          <div className="border-l border-rule pl-4 md:pl-4 lg:pl-8">
             <p className="text-xl font-bold md:text-2xl">{score.overs}</p>
             <p className="text-xs font-medium text-muted">Overs</p>
           </div>
@@ -136,7 +136,7 @@ function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<
             <p className="text-xs font-medium text-muted">Run rate</p>
           </div>
         </div>
-        <div className="over-strip border-rule max-md:border-t max-md:pt-3 md:border-l md:pl-8">
+        <div className="over-strip border-rule max-md:border-t max-md:pt-3 md:border-l md:pl-4 lg:pl-8">
           <h2 className="mb-2 text-sm">Last 8 balls</h2>
           <ol className="grid grid-cols-8 justify-items-center gap-1">
             {recent.map(ball => {
@@ -149,7 +149,7 @@ function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<
           </ol>
         </div>
       </div>
-      <div aria-label="Latest ball" className="flex min-h-14 flex-wrap items-center gap-x-3 bg-mint px-4 py-2 text-sm md:px-6">
+      <div aria-label="Latest ball" className="flex min-h-14 flex-wrap items-center gap-x-2 md:gap-x-3 bg-mint px-4 py-2 text-sm md:px-6">
         <span className="text-xs font-bold tracking-wide text-pitch uppercase">Last ball</span>
         {last && result ? <>
           <strong>{last.innings !== innings && inningsLabel(last.innings) + " · "}{last.over}.{last.ballInOver}</strong>
@@ -173,11 +173,11 @@ function Delivery({ ball, boundary }: { ball: Ball; boundary: boolean }) {
         <span className="badge shrink-0" data-tone={tone} aria-hidden="true">{mark}</span>
         <div className="min-w-0 grow text-sm">
           <p className="font-semibold" data-tone={tone}>{text}</p>
-          <p className="mt-0.5 text-xs wrap-anywhere text-muted sm:text-sm">
+          <p className="mt-0.5 text-[13px] wrap-anywhere text-muted sm:text-sm">
             {ball.bowler} to {ball.batter}
           </p>
         </div>
-        <span className="text-xs text-muted">#{ball.seq}</span>
+        <span className="sr-only">#{ball.seq}</span>
       </div>
     </li>
   );
@@ -285,17 +285,17 @@ function Leaderboard({ leaderboard }: Pick<MatchState, "leaderboard">) {
 
 const chatTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-function LiveChat({ chat, signedIn }: Pick<MatchState, "chat"> & { signedIn: boolean }) {
+function LiveChat({ chat, signedIn, login }: Pick<MatchState, "chat"> & { signedIn: boolean; login: () => void }) {
   return (
     <section className="panel" aria-labelledby="chat-title">
       <h2 id="chat-title" className="heading">Live chat</h2>
       <div className="text-sm">
         {signedIn ? <ChatComposer /> : (
-          <p className="border-b border-rule px-4 py-3 font-medium text-pitch">Log in to send messages.</p>
+          <button className="quiet w-full justify-start border-b border-rule" onClick={login}>Log in to send messages</button>
         )}
         {chat.length === 0 ? (
-          <p className="p-5 leading-relaxed text-muted">
-            Only messages received while connected appear here. Chat history is not replayed.
+          <p className="px-4 py-3 leading-relaxed text-muted">
+            New messages appear while you are connected. Earlier messages aren’t shown.
           </p>
         ) : (
           <ol className="max-h-96 divide-y divide-rule overflow-y-auto" aria-label="Newest messages first">
@@ -319,6 +319,8 @@ function LiveChat({ chat, signedIn }: Pick<MatchState, "chat"> & { signedIn: boo
 
 export function MatchCentre({ state, retry }: { state: MatchState; retry: () => void }) {
   const [user, setUser] = useState<string | null>(() => sessionToken() ? "" : null);
+  const loginRef = useRef<HTMLButtonElement>(null);
+  const login = () => loginRef.current?.click();
   const [view, setView] = useState<View>("Live");
   const { connection } = state;
   const current = currentInnings(state.balls, state.initialInnings);
@@ -334,7 +336,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
         <div className="wrap flex min-h-14 items-center gap-1">
           <Brand />
           <Navigation view={view} select={select} />
-          <div className="ml-auto min-w-0"><Account user={user} setUser={setUser} /></div>
+          <div className="ml-auto min-w-0"><Account loginRef={loginRef} user={user} setUser={setUser} /></div>
         </div>
       </header>
       <main className="wrap md:py-6">
@@ -362,10 +364,10 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                   </div>
                   <div className="space-y-2 md:space-y-4">
                     <div className={visibility("Predict") + " space-y-2 md:space-y-4"}>
-                      <PredictionPanel current={current} signedIn={user !== null} live={connection === "live"} />
+                      <PredictionPanel login={login} current={current} signedIn={user !== null} live={connection === "live"} />
                       <Leaderboard leaderboard={state.leaderboard} />
                     </div>
-                    <div className={visibility("Chat")}><LiveChat chat={state.chat} signedIn={user !== null} /></div>
+                    <div className={visibility("Chat")}><LiveChat login={login} chat={state.chat} signedIn={user !== null} /></div>
                     <div className={visibility("Ask")}><AskMatch /></div>
                   </div>
                 </div>

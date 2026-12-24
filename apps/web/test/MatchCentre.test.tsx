@@ -40,15 +40,15 @@ describe("match centre", () => {
 
   it("explains live-only chat and renders received text safely during reconnect", () => {
     const empty = render("live");
-    expect(empty).toContain("Only messages received while connected appear");
-    expect(empty).toContain("Chat history is not replayed");
+    expect(empty).toContain("New messages appear while you are connected.");
+    expect(empty).toContain("Earlier messages aren’t shown.");
     const html = render("reconnecting", [], { chat: [{
       id: "12", userId: "a", name: "Asha", text: "<b>Great catch!</b>", createdAt: delivery.createdAt
     }] });
     expect(html).toContain("Asha");
     expect(html).toContain("&lt;b&gt;Great catch!&lt;/b&gt;");
     expect(html).toContain(delivery.createdAt);
-    expect(html).not.toContain("Chat history is not replayed");
+    expect(html).not.toContain("Earlier messages aren’t shown.");
   });
 
   it("distinguishes loading, failure and an empty connected match", () => {

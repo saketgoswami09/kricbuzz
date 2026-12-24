@@ -48,6 +48,22 @@ function click(label: string) {
   act(() => button!.click());
 }
 
+it.each(["prediction", "chat"])("opens login directly from the guest %s panel", id => {
+  const button = document.querySelector<HTMLButtonElement>(`section[aria-labelledby="${id}-title"] button`);
+  button!.focus();
+  act(() => button!.click());
+  expect(document.querySelector("dialog #auth-form")).toBeTruthy();
+  click("Cancel");
+  expect(document.activeElement).toBe(button);
+  expect(document.querySelector("#auth-form")).toBeNull();
+});
+
+it("returns keyboard focus to signup on cancel", () => {
+  click("Sign up");
+  click("Cancel");
+  expect(document.activeElement?.textContent).toBe("Sign up");
+});
+
 function fill(name: string, value: string) {
   document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!.value = value;
 }

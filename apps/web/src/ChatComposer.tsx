@@ -5,8 +5,8 @@ import { authenticatedPost } from "./auth";
 const errors: Record<number, string> = {
   400: "Enter a message of 1 to 500 characters.",
   403: "Only a fan account can send chat messages.",
-  422: "Your message was rejected by moderation. Please revise it.",
-  429: "You can send five messages every ten seconds. Wait a moment before trying again.",
+  422: "Message rejected. Edit the wording and try again.",
+  429: "Slow down. You can send five messages every ten seconds. Try again shortly.",
   503: "Chat is temporarily unavailable. Please try again later."
 };
 
@@ -40,28 +40,26 @@ export function ChatComposer() {
   }
 
   return (
-    <form className="space-y-2 border-b border-white/10 p-4" onSubmit={send}>
+    <form className="space-y-2 border-b border-rule p-4" onSubmit={send}>
       <label htmlFor="chat-text" className="block font-medium">Message</label>
       <textarea id="chat-text" rows={3} value={draft} readOnly={pending} aria-invalid={invalid || remaining < 0}
         aria-describedby="chat-count" onChange={event => {
           setDraft(event.target.value);
           setFeedback(undefined);
         }}
-        className="block w-full resize-y rounded-lg border border-slate-500 bg-slate-950 px-3 py-2 text-base
-          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-200" />
+        className="field resize-y" />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span id="chat-count" className={remaining < 0 ? "text-rose-300" : "text-slate-300"}>
+        <span id="chat-count" className={remaining < 0 ? "text-danger" : "text-muted"}>
           {Math.abs(remaining)} {Math.abs(remaining) === 1 ? "character" : "characters"} {remaining < 0 ? "over" : "remaining"}
         </span>
         <button type="submit" disabled={!canSend}
-          className="min-h-11 rounded-lg bg-indigo-600 px-5 font-semibold hover:bg-indigo-500
-            disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-300">
+          className="action">
           {pending ? "Sending…" : "Send"}
         </button>
       </div>
-      {invalid && <p role="alert" className="text-rose-300">Unsupported character. Please revise your message.</p>}
+      {invalid && <p role="alert" className="text-danger">Unsupported character. Please revise your message.</p>}
       {feedback && (
-        <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-rose-300" : "text-emerald-300"}>
+        <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "notice" : "text-pitch"}>
           {feedback.text}
         </p>
       )}

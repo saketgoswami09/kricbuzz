@@ -57,7 +57,7 @@ afterEach(() => {
 it("prompts guests to log in and still shows live messages and the history notice", () => {
   sessionStorage.clear();
   act(() => render());
-  expect(panel().textContent).toContain("Chat history is not replayed");
+  expect(panel().textContent).toContain("Earlier messages aren’t shown.");
   act(() => render({ connection: "live", balls: [], leaderboard: [], chat: [message] }));
   expect(panel().textContent).toContain("Log in");
   expect(panel().textContent).toContain(message.text);

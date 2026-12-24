@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type RefObject, type FormEvent } from "react";
 import { authenticate, expiredEvent, logout } from "./auth";
 
 type Action = "signup" | "login";
@@ -87,18 +87,21 @@ function AuthForm({ action, onSuccess, onCancel }: {
   );
 }
 
-export function Account({ user, setUser }: { user: string | null; setUser: (user: string | null) => void }) {
+export function Account({ user, setUser, loginRef }: { loginRef: RefObject<HTMLButtonElement | null>; user: string | null; setUser: (user: string | null) => void }) {
   const [action, setAction] = useState<Action | null>(null);
   const [expired, setExpired] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const restoreFocus = useRef(false);
 
   useEffect(() => {
     if (restoreFocus.current) {
-      trigger.current?.focus();
+      const previous = opener.current;
+      (previous?.isConnected ? previous : trigger.current ?? loginRef.current)?.focus();
+      opener.current = null;
       restoreFocus.current = false;
     }
-  }, [user, action]);
+  }, [user, action, loginRef]);
 
   useEffect(() => {
     function expire() {
@@ -117,7 +120,7 @@ export function Account({ user, setUser }: { user: string | null; setUser: (user
   return (
     <section aria-label="Account" className="min-w-0 text-sm">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <p role="status" className="min-w-0 wrap-anywhere truncate text-muted max-sm:sr-only max-w-44">
+        <p role="status" className="max-w-44 truncate text-muted max-lg:sr-only">
           {user !== null && (user ? "Signed in as " + user : "Signed in")}
         </p>
         {user !== null ? (
@@ -129,10 +132,18 @@ export function Account({ user, setUser }: { user: string | null; setUser: (user
         ) : (
           <>
             {expired && <p role="alert" className="absolute top-full right-2 bg-amber-50 p-2 text-warning">Session expired. Please log in again.</p>}
-            <button ref={action === "signup" ? null : trigger} className={button + " max-sm:px-2"} aria-expanded={action === "login"}
-              onClick={() => { setExpired(false); setAction(action === "login" ? null : "login"); }}>Log in</button>
-            <button ref={action === "signup" ? trigger : null} className="action max-sm:px-3" aria-expanded={action === "signup"}
-              onClick={() => { setExpired(false); setAction(action === "signup" ? null : "signup"); }}>Sign up</button>
+            <button ref={loginRef} className={button + " max-sm:px-2"} aria-expanded={action === "login"}
+              onClick={event => {
+                opener.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : event.currentTarget;
+                setExpired(false);
+                setAction("login");
+              }}>Log in</button>
+            <button className="action max-sm:px-3" aria-expanded={action === "signup"}
+              onClick={event => {
+                opener.current = event.currentTarget;
+                setExpired(false);
+                setAction("signup");
+              }}>Sign up</button>
           </>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Account } from "./Account";
+import { AskMatch } from "./AskMatch";
 import { ChatComposer } from "./ChatComposer";
 import { sessionToken } from "./auth";
 import { PredictionPanel } from "./PredictionPanel";
@@ -228,14 +229,14 @@ function LiveChat({ chat, signedIn }: Pick<MatchState, "chat"> & { signedIn: boo
   );
 }
 
-const panels = ["Ball by ball", "Leaderboard", "Live chat"] as const;
+const panels = ["Ball by ball", "Leaderboard", "Live chat", "Ask"] as const;
 
 function MatchPanels({ state, innings, signedIn }: { state: MatchState; innings: number; signedIn: boolean }) {
   const [active, setActive] = useState<typeof panels[number]>("Ball by ball");
   const visibility = (panel: typeof active) => active === panel ? "min-w-0" : "hidden min-w-0 md:block";
   return (
     <div className="mt-5 sm:mt-7">
-      <div role="group" aria-label="Match panels" className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-white/5 p-1 md:hidden">
+      <div role="group" aria-label="Match panels" className="mb-4 grid grid-cols-[1fr_1.25fr_1fr_0.75fr] gap-1 rounded-xl bg-white/5 p-1 md:hidden">
         {panels.map(panel => (
           <button key={panel} aria-pressed={active === panel} onClick={() => setActive(panel)}
             className="min-h-11 rounded-lg text-xs font-semibold text-slate-300 aria-pressed:bg-indigo-600 aria-pressed:text-white sm:text-sm">
@@ -250,6 +251,7 @@ function MatchPanels({ state, innings, signedIn }: { state: MatchState; innings:
         <div className="space-y-6">
           <div className={visibility("Leaderboard")}><Leaderboard leaderboard={state.leaderboard} /></div>
           <div className={visibility("Live chat")}><LiveChat chat={state.chat} signedIn={signedIn} /></div>
+          <div className={visibility("Ask")}><AskMatch /></div>
         </div>
       </div>
     </div>

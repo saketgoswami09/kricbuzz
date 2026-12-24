@@ -4,6 +4,7 @@
   "workspaces": ["apps/server", "apps/web"],
   "scripts": {
     "dev": "npm run dev --workspace @krikbuzz/web",
+    "dev:server": "npm run dev --workspace @krikbuzz/server",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "simulate": "npm run simulate --workspace @krikbuzz/server",

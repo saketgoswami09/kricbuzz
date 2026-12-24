@@ -15,17 +15,71 @@ Use npm from the repository root:
 - `npm test` — run both workspaces' tests.
 - `npm run typecheck` — typecheck both workspaces.
 - `npm run dev` — start the web development server.
+- `npm run dev:server` — start the backend and restart it on source changes.
 - `npm run simulate` — start the demo match simulator runner.
 - `npm run db:reset-demo` — reset the local demo match after starting PostgreSQL.
 
-## Read-only API and live balls
+## Server setup
 
 Start the local PostgreSQL service with `docker compose up -d postgres`, then apply
 the existing migrations with `npm run db:migrate --workspace @krikbuzz/server`.
-Start the HTTP server with `npm start --workspace @krikbuzz/server`.
+From `apps/server`, run `npm run dev` for automatic restarts or `npm start` for a single run.
 It listens on port `3000` by default; set `PORT` to override it.
 Set `KRIKBUZZ_DATABASE_URL` to use another PostgreSQL database; the default is
 `postgres://krikbuzz:krikbuzz@127.0.0.1:54321/krikbuzz`.
+
+## Authentication and roles
+
+Apply the migrations above, including `0002_auth`, before accepting signups.
+PostgreSQL stores users and sessions. No signing secret or admin environment
+variable is needed. Use HTTPS outside local development and keep credentials,
+request bodies and Authorization headers out of logs.
+
+- `POST /api/auth/signup` accepts JSON `{email,password,name}` and returns 201.
+  Emails are trimmed and lowercased. Use an ASCII email with a dotted domain,
+  a nonblank name of up to 100 characters and a nonblank password of 8–256
+  characters. Passwords retain whitespace and are hashed with salted scrypt.
+  All new accounts are fans. The server ignores any supplied role.
+- `POST /api/auth/login` accepts JSON `{email,password}` and returns 200.
+  Both endpoints return `{"token":"...","user":{"id":"...","email":"...","name":"...","role":"fan"}}`
+  with the account's current role. Invalid fields return 400, duplicate signup
+  returns 409 and invalid credentials return 401.
+- Send `Authorization: Bearer <token>` on protected requests. Each login issues
+  a random token valid for 24 hours. Only the SHA-256 digest is stored.
+  Expired sessions are rejected. Operators can periodically remove old rows
+  with `DELETE FROM sessions WHERE expires_at <= now();`.
+
+### Provision an admin
+
+Create a dedicated account through signup and record the returned user ID.
+Verify the account holder independently before granting privileges. Signup
+does not verify email ownership. In a trusted PostgreSQL session connected to
+the server database, replace both example values with the verified account's
+UUID and normalized email, then run this statement.
+
+```sql
+WITH promoted AS (
+  UPDATE users SET role = 'admin'
+  WHERE id = '00000000-0000-0000-0000-000000000000'
+    AND email = 'operator@example.org'
+  RETURNING id, email, role
+), revoked AS (
+  DELETE FROM sessions USING promoted WHERE sessions.user_id = promoted.id
+)
+SELECT * FROM promoted;
+```
+
+Check that exactly one row was returned. The statement revokes prior sessions
+for that account. Log in again to get a fresh token. To remove admin access,
+repeat with `SET role = 'fan'`. The server reads the role on each request.
+
+`POST /api/matches/:id/simulate` takes no body. An admin request commits one
+ball and returns `{seq,ball}` using the same match row lock as the standalone
+runner. Keep `npm run simulate` running for continuous demo play. Missing or
+invalid credentials return 401, fans receive 403 and an admin requesting an
+unknown match receives 404.
+
+## Public API and live balls
 
 - `GET /api/health` returns `{"status":"ok"}` without accessing the database.
 - `GET /api/matches` returns an array of match rows, each with a `score` computed
@@ -47,7 +101,8 @@ Both parameters are required exactly once. Unknown matches and invalid cursors
 close with code `1008`. Database failures close with code `1011`.
 
 Run the HTTP and WebSocket tests with
-`npm test --workspace @krikbuzz/server -- test/app.test.ts test/ballHub.test.ts`.
+`npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/ballHub.test.ts`.
 Database tests use `TEST_DATABASE_URL`, defaulting to the same local PostgreSQL
-database. Apply migrations to the test database before running them.
+database. For a separate test database, set `KRIKBUZZ_DATABASE_URL` to the
+test URL when running the migration command.
 See `AGENTS.md` for the full contract and match invariants.

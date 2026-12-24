@@ -1,13 +1,33 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
+  index,
   integer,
   pgEnum,
   pgTable,
   serial,
   text,
   timestamp,
-  uniqueIndex
+  uniqueIndex,
+  uuid
 } from "drizzle-orm/pg-core";
+
+export const userRole = pgEnum("user_role", ["fan", "admin"]);
+
+export const users = pgTable("users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  role: userRole("role").default("fan").notNull()
+});
+
+export const sessions = pgTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true })
+    .default(sql`now() + interval '24 hours'`).notNull()
+}, table => [index("sessions_user_id_idx").on(table.userId)]);
 
 export const extrasTypeEnum = pgEnum("extras_type", ["none", "wide", "no_ball", "bye", "leg_bye"]);
 export const wicketTypeEnum = pgEnum("wicket_type", [

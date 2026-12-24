@@ -5,6 +5,8 @@ import { balls, matches } from "./schema.js";
 import { advanceState, createInitialState, createSeededRng, generateBall } from "./simulator.js";
 import type { GeneratedBall, SimulatorState } from "./simulator.js";
 
+export class MatchNotFoundError extends Error {}
+
 export function createSimulatorRunner(pool: Pool, options: { matchId?: string; seed?: number } = {}) {
   const matchId = options.matchId ?? "demo";
   const seed = options.seed ?? 1;
@@ -16,7 +18,7 @@ export function createSimulatorRunner(pool: Pool, options: { matchId?: string; s
     async tick(): Promise<{ seq: number; ball: GeneratedBall }> {
       const result = await db.transaction(async (tx) => {
         const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
-        if (!match) throw new Error(`Match ${matchId} does not exist`);
+        if (!match) throw new MatchNotFoundError(`Match ${matchId} does not exist`);
 
         const [latest] = await tx.select({ seq: balls.seq }).from(balls)
           .where(eq(balls.matchId, matchId)).orderBy(desc(balls.seq)).limit(1);

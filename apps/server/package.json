@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "tsx watch src/runServer.ts",
     "start": "tsx src/runServer.ts",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --project tsconfig.json",

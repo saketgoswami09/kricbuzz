@@ -3,15 +3,29 @@ import type { ErrorRequestHandler } from "express";
 import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
+import { authRouter, requireAuth } from "./auth.js";
 import { createBallStore, parseSince } from "./ballStore.js";
 import { computeScore } from "./computeScore.js";
 import { balls, matches } from "./schema.js";
+import { createSimulatorRunner, MatchNotFoundError } from "./simulatorRunner.js";
 import type { BallRow } from "./types.js";
 
 export function createApp(pool: Pool) {
   const app = express();
   const db = drizzle(pool);
   const store = createBallStore(db);
+
+  app.use("/api/auth", authRouter(db));
+
+  app.post<{ id: string }>("/api/matches/:id/simulate", requireAuth(db, "admin"), async (req, res) => {
+    const runner = createSimulatorRunner(pool, { matchId: req.params.id });
+    try {
+      res.json(await runner.tick());
+    } catch (error) {
+      if (!(error instanceof MatchNotFoundError)) throw error;
+      res.status(404).json({ error: "Match not found" });
+    }
+  });
 
   app.get("/api/health", (_req, res) => {
     res.json({ status: "ok" });

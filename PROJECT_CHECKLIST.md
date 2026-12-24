@@ -11,5 +11,14 @@
 Verified with Vitest, both workspace typechecks, the production web build,
 mobile and desktop browser checks, and a reconnect against the local simulator.
 
-This checklist covers the demo match centre only. No project-wide task list
-or weighting was available to calculate overall progress.
+## M1 authentication and roles
+
+- [x] Persist unique normalized emails, salted password hashes and server-controlled roles in PostgreSQL.
+- [x] Return a token and public user fields on signup and login. Assign every signup the fan role.
+- [x] Validate Bearer sessions against expiry and the user's current role.
+- [x] Document and verify admin promotion, session revocation and demotion through PostgreSQL.
+- [x] Restrict simulation to admins and append one ball safely alongside the continuous runner.
+
+Verified with PostgreSQL, Vitest and Supertest, the full workspace test suite
+and both workspace typechecks. The README admin SQL was exercised in a
+rolled-back transaction.

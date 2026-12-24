@@ -128,9 +128,10 @@ timestamp. Success returns 201 with an empty body.
 
 ## Server AI configuration
 
-Set these variables in the server process environment before running
-`npm run dev:server`. Use `.env.example` as a reference. The server reads
-`process.env` directly. Keep the key out of Git and client code.
+Set these variables in the repository root's `.env` or the server process
+environment before running `npm run dev:server`. Process variables take
+precedence. Use `.env.example` as a reference and keep the key out of Git
+and client code. Restart the server after changing `.env`.
 
 - `LLM_PROVIDER=groq` selects the shared Groq adapter for chat and match questions.
 - `LLM_API_KEY` holds your private Groq API key.

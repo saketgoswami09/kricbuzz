@@ -85,6 +85,8 @@ describe("demo match subscription", () => {
     vi.stubGlobal("WebSocket", Socket);
     const fetch = vi.fn(async (url: string) => {
       if (url === "/api/matches/demo/leaderboard") return leaderboard;
+      if (url === "/api/matches/demo/balls?since=3") return Response.json({ balls: [ball(4), ball(5)] });
+      if (url === "/api/matches/demo/balls?since=1") return Response.json({ balls: [] });
       expect(Socket.instances).toHaveLength(0);
       if (url === "/api/matches") return Response.json([{ id: "demo", currentInnings }], { status });
       expect(url).toBe("/api/matches/demo/balls?since=0");
@@ -95,6 +97,11 @@ describe("demo match subscription", () => {
     await vi.advanceTimersByTimeAsync(0);
     return Socket.instances[0];
   }
+
+  it("retains match identifiers without caching their scores", async () => {
+    await start([]);
+    expect(state.matches).toEqual(["demo"]);
+  });
 
   it("opens the socket while the leaderboard is pending and keeps live state when it resolves", async () => {
     let resolve!: (response: Response) => void;
@@ -161,10 +168,14 @@ describe("demo match subscription", () => {
     expect(state.connection).toBe("reconnecting");
     expect(String(replay.url)).toContain("since=3");
     replay.onopen?.();
+    expect(state.connection).toBe("replaying");
     replay.sendBall(ball(3));
     replay.sendBall(ball(4));
-    expect(state.connection).toBe("live");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.connection).toBe("replaying");
     expect(state.balls.map(b => b.seq)).toEqual([1, 2, 3, 4]);
+    replay.sendBall(ball(5));
+    expect(state.connection).toBe("live");
   });
 
   it("never advances past a gap and requests replay from the contiguous cursor", async () => {

@@ -164,6 +164,7 @@ it("allows cancellation while a request is pending", async () => {
   click("Log in");
   const resolve = deferResponse();
   await submit();
+  expect(document.querySelector("dialog #auth-form")).toBeTruthy();
   click("Cancel");
   expect(document.querySelector("#auth-form")).toBeNull();
   await act(async () => resolve(Response.json(account)));
@@ -175,6 +176,7 @@ it("reports a network failure and leaves the match accessible", async () => {
   request.mockRejectedValueOnce(new TypeError("Offline"));
   await submit();
   expect(document.querySelector('[role="alert"]')?.textContent).toContain("Check your connection");
+  expect(document.querySelector("dialog #auth-form")).toBeTruthy();
   click("Cancel");
   expect(document.body.textContent).toContain("Demo match");
   expect(sessionStorage.length).toBe(0);

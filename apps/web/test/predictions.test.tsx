@@ -24,6 +24,29 @@ function ball(seq: number, changes: Partial<Ball> = {}): Ball {
   };
 }
 
+it("keeps a delivery visible while reading history and updates the latest ball separately", () => {
+  render([ball(1)]);
+  const feed = document.querySelector<HTMLElement>('[aria-labelledby="feed-title"]')!;
+  vi.spyOn(feed, "getBoundingClientRect").mockReturnValue({ top: -140 } as DOMRect);
+  act(() => { window.dispatchEvent(new Event("scroll")); });
+  render([ball(1), ball(2, { runsBat: 6 })]);
+  expect(document.querySelector('[aria-label="Latest ball"]')?.textContent).toContain("0.2");
+  expect(feed.textContent).not.toContain("#2");
+  const resume = [...feed.querySelectorAll("button")].find(b => b.textContent?.includes("1 new ball"));
+  act(() => resume!.click());
+  expect(feed.textContent).toContain("#2");
+});
+
+it("opens the match list with the derived score and returns to the match", () => {
+  render([ball(1, { runsBat: 4 })]);
+  const matches = [...document.querySelectorAll("button")].find(b => b.textContent === "Matches");
+  act(() => matches!.click());
+  const list = document.querySelector('[aria-labelledby="matches-title"]')!;
+  expect(list.textContent).toContain("4/0");
+  act(() => list.querySelector("button")!.click());
+  expect(document.querySelector("#match-title")!.closest("[hidden]")).toBeNull();
+});
+
 function panel() {
   return document.querySelector<HTMLElement>('section[aria-labelledby="prediction-title"]')!;
 }

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "tsx src/runServer.ts",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc --project tsconfig.json",
     "db:generate": "drizzle-kit generate",

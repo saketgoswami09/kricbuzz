@@ -1,3 +1,4 @@
+import { matchPath } from "./match";
 import { useState } from "react";
 
 const examples = ["What's the current score?", "What is the run rate?", "Who bowled the last ball?"];
@@ -17,7 +18,7 @@ export function AskMatch() {
     setPending(true);
     setFeedback(undefined);
     try {
-      const response = await fetch("/api/matches/demo/ask", {
+      const response = await fetch(matchPath + "/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question })

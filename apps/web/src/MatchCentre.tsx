@@ -8,7 +8,7 @@ import type { MatchState } from "./followDemo";
 import { computeScore, currentInnings, type Ball } from "./match";
 
 const labels = {
-  loading: "Loading", error: "Unavailable", connecting: "Connecting",
+  replaying: "Replaying", loading: "Loading", error: "Unavailable", connecting: "Connecting",
   live: "Live", disconnected: "Disconnected", reconnecting: "Reconnecting"
 };
 

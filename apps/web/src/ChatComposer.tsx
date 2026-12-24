@@ -1,3 +1,4 @@
+import { matchPath } from "./match";
 import { useState, type FormEvent } from "react";
 import { authenticatedPost } from "./auth";
 
@@ -24,7 +25,7 @@ export function ChatComposer() {
     setPending(true);
     setFeedback(undefined);
     try {
-      const response = await authenticatedPost("/api/matches/demo/chat", { text });
+      const response = await authenticatedPost(matchPath + "/chat", { text });
       if (response.status === 201) {
         setDraft("");
         setFeedback({ error: false, text: "Message sent." });

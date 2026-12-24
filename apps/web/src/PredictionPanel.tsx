@@ -1,3 +1,4 @@
+import { matchPath } from "./match";
 import { useState, type FormEvent } from "react";
 import type { predictions } from "../../server/src/schema";
 import { authenticatedPost } from "./auth";
@@ -9,7 +10,7 @@ type Target = { innings: number; over: number };
 type Feedback = { target: string; status: "pending" | "saved" | "locked" | "error"; message: string };
 
 async function predict(target: Target, bucket: Bucket): Promise<Pick<Feedback, "status" | "message">> {
-  const response = await authenticatedPost("/api/matches/demo/predictions", { ...target, bucket });
+  const response = await authenticatedPost(matchPath + "/predictions", { ...target, bucket });
   if (response.status === 201) return { status: "saved", message: `Prediction saved · ${bucket} runs` };
   const { error } = await response.json();
   const message = typeof error === "string" && error ? error : "Could not confirm your prediction. Please try again.";

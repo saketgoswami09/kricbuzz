@@ -1,11 +1,12 @@
 import type { ChatEvent } from "../../server/src/chatEvents";
-import type { Ball, Match } from "./match";
+import { matchId, matchPath, type Ball, type Match } from "./match";
 
 type LeaderboardEntry = { userId: string; name: string; points: number };
 type ChatMessage = ChatEvent["message"];
 
 export type MatchState = {
-  connection: "loading" | "error" | "connecting" | "live" | "disconnected" | "reconnecting";
+  matches?: readonly string[];
+  connection: "replaying" | "loading" | "error" | "connecting" | "live" | "disconnected" | "reconnecting";
   balls: readonly Ball[];
   initialInnings?: number;
   leaderboard: "loading" | "error" | readonly LeaderboardEntry[];
@@ -29,7 +30,7 @@ function validInnings(innings: number) {
 }
 
 function isDelivery(ball: Ball) {
-  return ball?.matchId === "demo" && Number.isSafeInteger(ball.seq) && ball.seq > 0
+  return ball?.matchId === matchId && Number.isSafeInteger(ball.seq) && ball.seq > 0
     && validInnings(ball.innings) && Number.isInteger(ball.over) && Number.isInteger(ball.ballInOver)
     && Number.isInteger(ball.runsBat) && Number.isInteger(ball.extrasRuns)
     && ["none", "wide", "no_ball", "bye", "leg_bye"].includes(ball.extrasType)
@@ -44,6 +45,7 @@ export function followDemo(publish: (state: MatchState) => void) {
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout>;
   let delay = 1000;
+  let matchIds: string[] = [];
   let balls: Ball[] = [];
   let initialInnings: number | undefined;
   let connection: MatchState["connection"] = "loading";
@@ -52,12 +54,12 @@ export function followDemo(publish: (state: MatchState) => void) {
   const cursor = () => balls.at(-1)?.seq ?? 0;
   function update(status = connection) {
     connection = status;
-    publish({ balls, initialInnings, connection, leaderboard, chat });
+    publish({ matches: matchIds, balls, initialInnings, connection, leaderboard, chat });
   }
 
   async function loadLeaderboard() {
     try {
-      const entries = await get<LeaderboardEntry[]>("/api/matches/demo/leaderboard", signal);
+      const entries = await get<LeaderboardEntry[]>(matchPath + "/leaderboard", signal);
       const valid = Array.isArray(entries) && entries.every(entry =>
         typeof entry?.userId === "string" && typeof entry.name === "string" && Number.isFinite(entry.points)
       );
@@ -91,14 +93,30 @@ export function followDemo(publish: (state: MatchState) => void) {
     update(status);
     const url = new URL("/ws", location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    url.search = new URLSearchParams({ matchId: "demo", since: String(cursor()) }).toString();
+    url.search = new URLSearchParams({ matchId, since: String(cursor()) }).toString();
     try {
       socket = new WebSocket(url);
     } catch {
       reconnect();
       return;
     }
-    socket.onopen = () => update("live");
+    const active = socket;
+    let replayThrough = 0;
+    socket.onopen = status === "connecting" ? () => update("live") : async () => {
+      // The hub sends no end-of-replay marker. Check the committed high-water
+      // mark without buffering frames or adding HTTP results to the feed.
+      const since = cursor();
+      replayThrough = Infinity;
+      update("replaying");
+      try {
+        const snapshot = await get<{ balls: Ball[] }>(matchPath + "/balls?since=" + since, signal);
+        if (socket !== active) return;
+        replayThrough = snapshot.balls.at(-1)?.seq ?? since;
+        if (cursor() >= replayThrough) update("live");
+      } catch {
+        if (socket === active) reconnect();
+      }
+    };
     socket.onerror = socket.onclose = reconnect;
     socket.onmessage = event => {
       let frame: (Ball & { type: "ball" }) | { type: "chat"; message: ChatMessage };
@@ -115,7 +133,7 @@ export function followDemo(publish: (state: MatchState) => void) {
         update();
         return;
       }
-      if (frame?.type !== "ball" || frame.matchId !== "demo") return;
+      if (frame?.type !== "ball" || frame.matchId !== matchId) return;
       // The hub guarantees ordered replay. Recover gaps from the server,
       // never from a cursor advanced past an unseen delivery.
       if (!isDelivery(frame) || frame.seq > cursor() + 1) return reconnect();
@@ -123,18 +141,19 @@ export function followDemo(publish: (state: MatchState) => void) {
       balls = [...balls, frame];
       initialInnings = undefined;
       delay = 1000;
-      update("live");
+      update(cursor() >= replayThrough ? "live" : "replaying");
     };
   }
 
   async function load() {
     update("loading");
     try {
-      const history = await get<{ balls: Ball[] }>("/api/matches/demo/balls?since=0", signal);
+      const history = await get<{ balls: Ball[] }>(matchPath + "/balls?since=0", signal);
       const matches = await get<Match[]>("/api/matches", signal);
       if (signal.aborted) return;
-      const match = matches.find(row => row.id === "demo");
-      if (!match || !validInnings(match.currentInnings)) throw new Error("Demo unavailable");
+      matchIds = matches.map(row => row.id);
+      const match = matches.find(row => row.id === matchId);
+      if (!match || !validInnings(match.currentInnings)) throw new Error("Match unavailable");
       const saved: Ball[] = [];
       for (const ball of history.balls) {
         if (!isDelivery(ball)) throw new Error("Invalid history");

@@ -118,3 +118,12 @@ deliveries, malformed input, timeouts, rate limits and invented claims.
 
 Verified with Vitest and jsdom, including an event arriving before the empty
 201 response, separate messages with identical text, and reconnects without chat replay.
+
+## Client match questions
+
+- [x] Let guests submit a question or choose a README example without a Bearer token.
+- [x] Show the returned answer or refusal and block repeat submissions while waiting.
+- [x] Reject empty and overlong questions and retain the question for retry after network or server errors.
+
+Verified with Vitest and jsdom. A guest submitted an unsupported question and
+saw the server's refusal in Chrome at 375px and 1440px.

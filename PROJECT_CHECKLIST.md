@@ -22,3 +22,12 @@ mobile and desktop browser checks, and a reconnect against the local simulator.
 Verified with PostgreSQL, Vitest and Supertest, the full workspace test suite
 and both workspace typechecks. The README admin SQL was exercised in a
 rolled-back transaction.
+
+## Redis live ball delivery
+
+- [x] Publish simulator and admin notifications after commit and subscribe once per server.
+- [x] Replay consecutive PostgreSQL rows and handle notifications during replay without duplicates or gaps.
+- [x] Recover missed balls on resubscription and through a shared check of active matches.
+
+Verified with two local HTTP servers, native WebSocket clients, PostgreSQL
+and Redis. The full Vitest suite and both workspace typechecks passed.

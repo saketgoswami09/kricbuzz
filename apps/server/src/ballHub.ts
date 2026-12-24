@@ -1,52 +1,87 @@
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
+import { subscribeToBalls, type BallEvent, type createBallRedis } from "./ballEvents.js";
 import { parseSince, type createBallStore } from "./ballStore.js";
 
-const pollMs = 200;
 const batchSize = 256;
 
-type Subscription = { socket: WebSocket; matchId: string; since: number };
+type Subscription = { socket: WebSocket; since: number; reading: boolean; pending: number };
+type HubOptions = {
+  subscriber: ReturnType<typeof createBallRedis>;
+  channel?: string;
+  recoveryMs?: number;
+};
 
-export function attachBallHub(server: Server, store: ReturnType<typeof createBallStore>) {
+export function attachBallHub(server: Server, store: ReturnType<typeof createBallStore>, options: HubOptions) {
   const hub = new WebSocketServer({ server, path: "/ws" });
-  const waiting = new Set<Subscription>();
+  const matches = new Map<string, Set<Subscription>>();
 
-  // The simulator commits in a separate process. Replay and live reads use
-  // the same exclusive cursor, so commits during a read appear in the next one.
-  async function deliver(group: Subscription[]) {
-    const { matchId, since } = group[0];
+  // A socket belongs to at most one read. Remember hints received during that
+  // snapshot so an older replay never races a live send or loses the handoff.
+  async function deliver(matchId: string, group: Subscription[]) {
+    const since = group[0].since;
+    for (const fan of group) {
+      fan.reading = true;
+      fan.pending = 0;
+    }
     try {
       const rows = await store.after(matchId, since, batchSize);
-      const frames = rows.map(row => JSON.stringify({ type: "ball", ...row }));
+      const frames: string[] = [];
+      for (const row of rows) {
+        if (row.seq !== since + frames.length + 1) break;
+        frames.push(JSON.stringify({ type: "ball", ...row }));
+      }
       const nextPage: Subscription[] = [];
       for (const fan of group) {
         if (fan.socket.readyState !== WebSocket.OPEN) continue;
         for (const frame of frames) fan.socket.send(frame);
-        fan.since = rows.at(-1)?.seq ?? since;
-        if (rows.length === batchSize && fan.socket.bufferedAmount === 0) nextPage.push(fan);
-        else waiting.add(fan);
+        fan.since = since + frames.length;
+        fan.reading = false;
+        if ((frames.length === batchSize || fan.pending > fan.since) && fan.socket.bufferedAmount === 0) {
+          nextPage.push(fan);
+        }
       }
-      if (nextPage.length) void deliver(nextPage);
+      if (nextPage.length) void deliver(matchId, nextPage);
     } catch {
       for (const { socket } of group) socket.close(1011, "Ball stream unavailable");
     }
   }
 
-  // Only idle subscriptions are eligible. Fans at the same cursor share one
-  // query, while a slow replay cannot hold up fans already following live.
-  const timer = setInterval(() => {
-    const groups = new Map<string, Subscription[]>();
-    for (const fan of waiting) {
-      // Keep the backlog in PostgreSQL until the previous writes drain.
+  function notify({ matchId, seq }: BallEvent) {
+    const fans = matches.get(matchId);
+    if (!fans) return;
+    const groups = new Map<number, Subscription[]>();
+    for (const fan of fans) {
+      if (seq <= fan.since || fan.socket.readyState !== WebSocket.OPEN) continue;
+      if (fan.reading) {
+        fan.pending = Math.max(fan.pending, seq);
+        continue;
+      }
+      // Leave the backlog in SQL. The shared recovery check retries after drain.
       if (fan.socket.bufferedAmount > 0) continue;
-      waiting.delete(fan);
-      const key = `${fan.since}:${fan.matchId}`;
-      const group = groups.get(key);
+      const group = groups.get(fan.since);
       if (group) group.push(fan);
-      else groups.set(key, [fan]);
+      else groups.set(fan.since, [fan]);
     }
-    for (const group of groups.values()) void deliver(group);
-  }, pollMs);
+    for (const group of groups.values()) void deliver(matchId, group);
+  }
+
+  // Pub/sub is lossy, including a crash between COMMIT and PUBLISH with no
+  // later notification. Check only match heads, never poll each socket's cursor.
+  let checking = false;
+  async function recover() {
+    if (checking || !matches.size) return;
+    checking = true;
+    try {
+      for (const head of await store.heads([...matches.keys()])) notify(head);
+    } catch {
+      for (const socket of hub.clients) socket.close(1011, "Ball stream unavailable");
+    } finally {
+      checking = false;
+    }
+  }
+  const unsubscribe = subscribeToBalls(options.subscriber, options.channel, notify, recover);
+  const timer = setInterval(recover, options.recoveryMs ?? 400);
 
   hub.on("connection", async (socket, request) => {
     socket.on("error", () => socket.terminate());
@@ -66,9 +101,15 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
         return;
       }
       if (socket.readyState !== WebSocket.OPEN) return;
-      const fan = { socket, matchId, since };
-      socket.once("close", () => waiting.delete(fan));
-      void deliver([fan]);
+      const fan = { socket, since, reading: false, pending: 0 };
+      const fans = matches.get(matchId) ?? new Set<Subscription>();
+      matches.set(matchId, fans);
+      fans.add(fan);
+      socket.once("close", () => {
+        fans.delete(fan);
+        if (!fans.size) matches.delete(matchId);
+      });
+      void deliver(matchId, [fan]);
     } catch {
       socket.close(1011, "Ball stream unavailable");
     }
@@ -76,6 +117,7 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
 
   return () => {
     clearInterval(timer);
+    unsubscribe();
     for (const socket of hub.clients) socket.terminate();
     hub.close();
   };

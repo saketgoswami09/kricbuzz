@@ -1,4 +1,4 @@
-import { and, asc, eq, gt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { balls, matches } from "./schema.js";
 
@@ -13,6 +13,13 @@ export function createBallStore(db: NodePgDatabase) {
     async matchExists(matchId: string) {
       const [match] = await db.select({ id: matches.id }).from(matches).where(eq(matches.id, matchId));
       return !!match;
+    },
+    async heads(matchIds: string[]) {
+      // One indexed lookup per active match, in a single round trip regardless of fan count.
+      const latest = db.select({ seq: balls.seq }).from(balls)
+        .where(eq(balls.matchId, matches.id)).orderBy(desc(balls.seq)).limit(1).as("latest");
+      return db.select({ matchId: matches.id, seq: latest.seq }).from(matches)
+        .innerJoinLateral(latest, sql`true`).where(inArray(matches.id, matchIds));
     },
     async after(matchId: string, since: number, limit?: number) {
       const query = db.select().from(balls)

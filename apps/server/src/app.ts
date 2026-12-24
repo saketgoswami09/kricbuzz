@@ -4,13 +4,14 @@ import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import { authRouter, requireAuth } from "./auth.js";
+import type { PublishBall } from "./ballEvents.js";
 import { createBallStore, parseSince } from "./ballStore.js";
 import { computeScore } from "./computeScore.js";
 import { balls, matches } from "./schema.js";
 import { createSimulatorRunner, MatchNotFoundError } from "./simulatorRunner.js";
 import type { BallRow } from "./types.js";
 
-export function createApp(pool: Pool) {
+export function createApp(pool: Pool, publish?: PublishBall) {
   const app = express();
   const db = drizzle(pool);
   const store = createBallStore(db);
@@ -18,7 +19,7 @@ export function createApp(pool: Pool) {
   app.use("/api/auth", authRouter(db));
 
   app.post<{ id: string }>("/api/matches/:id/simulate", requireAuth(db, "admin"), async (req, res) => {
-    const runner = createSimulatorRunner(pool, { matchId: req.params.id });
+    const runner = createSimulatorRunner(pool, { matchId: req.params.id, publish });
     try {
       res.json(await runner.tick());
     } catch (error) {

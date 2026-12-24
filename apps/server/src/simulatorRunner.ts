@@ -1,13 +1,16 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
+import type { PublishBall } from "./ballEvents.js";
 import { balls, matches } from "./schema.js";
 import { advanceState, createInitialState, createSeededRng, generateBall } from "./simulator.js";
 import type { GeneratedBall, SimulatorState } from "./simulator.js";
 
 export class MatchNotFoundError extends Error {}
 
-export function createSimulatorRunner(pool: Pool, options: { matchId?: string; seed?: number } = {}) {
+export function createSimulatorRunner(pool: Pool, options: {
+  matchId?: string; seed?: number; publish?: PublishBall
+} = {}) {
   const matchId = options.matchId ?? "demo";
   const seed = options.seed ?? 1;
   const db = drizzle(pool);
@@ -40,13 +43,19 @@ export function createSimulatorRunner(pool: Pool, options: { matchId?: string; s
 
       cachedSeq = result.seq;
       cachedState = result.state;
+      // The transaction has committed. A missed notification must never invite a retry of this tick.
+      try {
+        await options.publish?.({ matchId, seq: result.seq });
+      } catch (error) {
+        console.warn("Ball committed but notification failed", error);
+      }
       return { seq: result.seq, ball: result.ball };
     }
   };
 }
 
-export async function runSimulator(pool: Pool, signal?: AbortSignal): Promise<void> {
-  const runner = createSimulatorRunner(pool);
+export async function runSimulator(pool: Pool, signal: AbortSignal, publish: PublishBall): Promise<void> {
+  const runner = createSimulatorRunner(pool, { publish });
   let nextDue = Date.now();
   while (!signal?.aborted) {
     await runner.tick();

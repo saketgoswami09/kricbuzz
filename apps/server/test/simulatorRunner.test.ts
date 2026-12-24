@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -15,6 +15,29 @@ const db = drizzle(pool);
 afterAll(async () => pool.end());
 
 describe("simulator runner", () => {
+  it("publishes only committed sequences and keeps a successful tick if Redis fails", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    const visible: number[] = [];
+    const publish = vi.fn(async () => {
+      // A separate connection cannot see an uncommitted insert.
+      const rows = await db.select().from(balls).where(eq(balls.matchId, matchId));
+      visible.push(...rows.map(row => row.seq));
+      throw new Error("Redis unavailable");
+    });
+    const runner = createSimulatorRunner(pool, { matchId, publish });
+    await expect(runner.tick()).rejects.toThrow("does not exist");
+    expect(publish).not.toHaveBeenCalled();
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+    try {
+      await expect(runner.tick()).resolves.toMatchObject({ seq: 1 });
+      expect(publish).toHaveBeenCalledExactlyOnceWith({ matchId, seq: 1 });
+      expect(visible).toEqual([1]);
+    } finally {
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
+
   it("continues sequence numbers after a runner restart", async () => {
     const matchId = `sim-${randomUUID()}`;
     await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });

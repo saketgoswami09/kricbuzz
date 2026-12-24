@@ -21,12 +21,17 @@ Use npm from the repository root:
 
 ## Server setup
 
-Start the local PostgreSQL service with `docker compose up -d postgres`, then apply
-the existing migrations with `npm run db:migrate --workspace @krikbuzz/server`.
+Start PostgreSQL and Redis with `docker compose up -d --wait postgres redis`,
+then apply the migrations with `npm run db:migrate --workspace @krikbuzz/server`.
 From `apps/server`, run `npm run dev` for automatic restarts or `npm start` for a single run.
 It listens on port `3000` by default; set `PORT` to override it.
 Set `KRIKBUZZ_DATABASE_URL` to use another PostgreSQL database; the default is
 `postgres://krikbuzz:krikbuzz@127.0.0.1:54321/krikbuzz`.
+
+Set `KRIKBUZZ_REDIS_URL` on each server and the standalone simulator to use
+another Redis service. The default is `redis://127.0.0.1:63791`. Compose
+binds both services to loopback. Use the same PostgreSQL database and Redis
+service across instances. Run one continuous simulator for the demo match.
 
 ## Authentication and roles
 
@@ -95,14 +100,41 @@ same PostgreSQL database. Connect to `ws://localhost:3000/ws?matchId=demo&since=
 on the HTTP server's port. Each frame is a stored ball row with an additional
 `"type":"ball"` field. To resume, pass the last received `seq` as `since`.
 
-The single-server hub reads committed rows in ascending order, then checks for
-new rows every 200 ms. Live fans at the same match and cursor share a query.
 Both parameters are required exactly once. Unknown matches and invalid cursors
 close with code `1008`. Database failures close with code `1011`.
 
-Run the HTTP and WebSocket tests with
-`npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/ballHub.test.ts`.
+### Redis delivery and recovery
+
+The simulator and admin route publish `{matchId,seq}` on `krikbuzz:balls`
+only after the PostgreSQL transaction commits. Each HTTP server has one
+dedicated subscriber and a separate publisher. A notification prompts the
+hub to fetch committed rows from PostgreSQL. Local fans following the same
+match at the same cursor share a live read.
+
+On connection the hub registers the fan before reading pages of up to 256
+rows strictly after `since`. Each socket has one read in flight at most.
+Notifications during a read record the highest sequence seen. The hub reads
+again if that sequence is still ahead after delivery. It advances only through
+consecutive rows and ignores old or duplicate notifications.
+
+Redis pub/sub has no replay log. A failed publish leaves the committed tick
+successful. After resubscribing, the server checks PostgreSQL for missed
+balls. It also checks the latest sequence of all locally followed matches in
+one batched query every 400 ms, even while Redis is offline. This recovers
+a missed final notification without waiting for another ball. Only fans
+behind the database need a catch-up read. A socket with buffered writes
+resumes on a later check after draining. PostgreSQL availability, query
+latency and network backpressure affect delivery time.
+
+### Integration tests
+
+Start the local services and apply the migrations as above. Run the HTTP,
+simulator and WebSocket tests with
+`npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/simulatorRunner.test.ts test/ballHub.test.ts`.
 Database tests use `TEST_DATABASE_URL`, defaulting to the same local PostgreSQL
 database. For a separate test database, set `KRIKBUZZ_DATABASE_URL` to the
-test URL when running the migration command.
+test URL when running the migration command. WebSocket tests use
+`TEST_REDIS_URL` (default `redis://127.0.0.1:63791`), a unique channel and
+unique match IDs. They use two loopback HTTP servers, disconnect only their
+own subscriber and leave other Redis data untouched.
 See `AGENTS.md` for the full contract and match invariants.

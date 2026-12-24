@@ -1,39 +1,48 @@
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { createServer } from "node:http";
-import { inArray } from "drizzle-orm";
+import { createServer, type Server } from "node:http";
+import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import request from "supertest";
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { createApp } from "../src/app.js";
+import { ballPublisher, createBallRedis } from "../src/ballEvents.js";
 import { attachBallHub } from "../src/ballHub.js";
 import { createBallStore } from "../src/ballStore.js";
-import { balls, matches } from "../src/schema.js";
+import { balls, matches, users } from "../src/schema.js";
 import { createSimulatorRunner } from "../src/simulatorRunner.js";
 
 const pool = new Pool({
   connectionString: process.env.TEST_DATABASE_URL ?? "postgres://krikbuzz:krikbuzz@127.0.0.1:54321/krikbuzz"
 });
 const db = drizzle(pool);
-const server = createServer(createApp(pool));
+const redisUrl = process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:63791";
+const channel = `test:balls:${randomUUID()}`;
+const publisher = createBallRedis(redisUrl);
+const publish = ballPublisher(publisher, channel);
+const server = createServer(createApp(pool, publish));
 const store = createBallStore(db);
 let stopHub: () => void;
 let matchId: string;
 let otherId: string;
 let url: string;
 
+async function listen(instance: Server) {
+  instance.listen(0, "127.0.0.1");
+  await once(instance, "listening");
+  const address = instance.address();
+  if (!address || typeof address === "string") throw new Error("Expected a TCP server");
+  return `ws://127.0.0.1:${address.port}/ws`;
+}
+
 beforeEach(async () => {
   matchId = `ws-${randomUUID()}`;
   otherId = `ws-${randomUUID()}`;
   await db.insert(matches).values([matchId, otherId].map(id => ({ id, status: "live", currentInnings: 1 })));
-  stopHub = attachBallHub(server, store);
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Expected a TCP server");
-  url = `ws://127.0.0.1:${address.port}/ws`;
+  stopHub = attachBallHub(server, store, { subscriber: createBallRedis(redisUrl), channel });
+  url = await listen(server);
 });
 
 afterEach(async () => {
@@ -44,17 +53,20 @@ afterEach(async () => {
   await db.delete(matches).where(inArray(matches.id, [matchId, otherId]));
 });
 
-afterAll(async () => pool.end());
+afterAll(async () => {
+  publisher.destroy();
+  await pool.end();
+});
 
-function connect(since = 0) {
-  const socket = new WebSocket(`${url}?matchId=${matchId}&since=${since}`);
+function connect(since = 0, endpoint = url, id = matchId) {
+  const socket = new WebSocket(`${endpoint}?matchId=${id}&since=${since}`);
   const messages: { type: string; seq: number; matchId: string }[] = [];
   socket.on("message", data => messages.push(JSON.parse(data.toString())));
   return {
     socket, messages,
     async expectBalls(...seqs: number[]) {
       await expect.poll(() => messages.map(message => message.seq), { timeout: 1000 }).toEqual(seqs);
-      for (const message of messages) expect(message).toMatchObject({ type: "ball", matchId });
+      for (const message of messages) expect(message).toMatchObject({ type: "ball", matchId: id });
     }
   };
 }
@@ -104,6 +116,23 @@ it("drains multiple pages of history before continuing from the last delivered r
   await fan.expectBalls(...seqs, 514);
 });
 
+it("checks idle matches together and reads rows only for fans missing a commit", async () => {
+  await db.insert(balls).values([ball(1), ball(1, otherId)]);
+  const a = connect();
+  const b = connect();
+  const other = connect(0, url, otherId);
+  await Promise.all([a.expectBalls(1), b.expectBalls(1), other.expectBalls(1)]);
+  const heads = vi.spyOn(store, "heads");
+  const reads = vi.spyOn(store, "after");
+  await vi.waitFor(() => expect(heads).toHaveBeenCalledWith(expect.arrayContaining([matchId, otherId])));
+  expect(heads.mock.calls[0][0]).toHaveLength(2);
+  expect(reads).not.toHaveBeenCalled();
+  await db.insert(balls).values(ball(2));
+  await Promise.all([a.expectBalls(1, 2), b.expectBalls(1, 2)]);
+  expect(reads).toHaveBeenCalledTimes(1);
+  expect(other.messages).toHaveLength(1);
+});
+
 it("keeps the cursor while a socket has pending writes and catches up when it drains", async () => {
   await db.insert(balls).values(ball(1));
   const fan = connect();
@@ -131,35 +160,130 @@ it("resumes strictly after the last received seq and stays live", async () => {
   await resumed.expectBalls(2, 3, 4);
 });
 
-it("preserves commits made after the replay snapshot but before its delivery", async () => {
-  const runner = createSimulatorRunner(pool, { matchId });
-  await runner.tick();
-  await runner.tick();
-  const read = store.after;
-  let release!: () => void;
-  let captured!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  const snapshot = new Promise<void>(resolve => { captured = resolve; });
-  vi.spyOn(store, "after").mockImplementationOnce(async (...args) => {
-    const rows = await read(...args);
-    captured();
-    await gate;
-    return rows;
+describe("Redis fan-out between independent servers", () => {
+  const remoteStore = createBallStore(db);
+  let remoteUrl: string;
+  let subscriber: ReturnType<typeof createBallRedis>;
+  let runner: ReturnType<typeof createSimulatorRunner>;
+
+  beforeEach(async () => {
+    const remotePublisher = createBallRedis(redisUrl);
+    const remote = createServer(createApp(pool, ballPublisher(remotePublisher, channel)));
+    subscriber = createBallRedis(redisUrl);
+    // Keep the safety check outside the test window so it cannot mask lost notifications.
+    const stop = attachBallHub(remote, remoteStore, { subscriber, channel, recoveryMs: 60_000 });
+    remoteUrl = await listen(remote);
+    runner = createSimulatorRunner(pool, { matchId, publish });
+    return async () => {
+      stop();
+      remotePublisher.destroy();
+      await new Promise<void>(resolve => remote.close(() => resolve()));
+    };
   });
-  const fan = connect();
-  await snapshot;
-  try {
-    const live = connect(2);
-    await runner.tick();
-    await runner.tick();
-    await live.expectBalls(3, 4);
-    expect(fan.messages).toEqual([]);
-  } finally {
-    release();
+
+  async function expectSubscribers(count: number) {
+    await expect.poll(async () => (await publisher.pubSubNumSub(channel))[channel]).toBe(count);
   }
-  await fan.expectBalls(1, 2, 3, 4);
-  await runner.tick();
-  await fan.expectBalls(1, 2, 3, 4, 5);
+
+  it("delivers simulator and admin commits to both servers with one local read per live group", async () => {
+    await expectSubscribers(2);
+    await runner.tick();
+    const local = connect();
+    const a = connect(0, remoteUrl);
+    const b = connect(0, remoteUrl);
+    await Promise.all([local.expectBalls(1), a.expectBalls(1), b.expectBalls(1)]);
+    await expectSubscribers(2);
+    const reads = vi.spyOn(remoteStore, "after");
+    const email = `${matchId}@example.org`;
+    const { body } = await request(server).post("/api/auth/signup")
+      .send({ email, name: "Admin", password: "test-password" }).expect(201);
+    try {
+      await db.update(users).set({ role: "admin" }).where(eq(users.email, email));
+      await request(server).post(`/api/matches/${matchId}/simulate`)
+        .set("Authorization", `Bearer ${body.token}`).expect(200);
+      await Promise.all([local.expectBalls(1, 2), a.expectBalls(1, 2), b.expectBalls(1, 2)]);
+      expect(reads).toHaveBeenCalledTimes(1);
+      await runner.tick();
+      await Promise.all([local.expectBalls(1, 2, 3), a.expectBalls(1, 2, 3), b.expectBalls(1, 2, 3)]);
+      expect(a.messages).toEqual(local.messages);
+    } finally {
+      await db.delete(users).where(eq(users.email, email));
+    }
+  });
+
+  it("uses SQL rows for skipped, duplicate and out-of-order notifications", async () => {
+    await expectSubscribers(2);
+    await runner.tick();
+    const fan = connect(0, remoteUrl);
+    await fan.expectBalls(1);
+    await db.insert(balls).values([ball(2), ball(3)]);
+    await publisher.publish(channel, "invalid");
+    await publisher.publish(channel, JSON.stringify({ matchId, seq: 3, runsBat: 99 }));
+    await fan.expectBalls(1, 2, 3);
+    await publish({ matchId, seq: 3 });
+    await publish({ matchId, seq: 2 });
+    await runner.tick();
+    await fan.expectBalls(1, 2, 3, 4);
+    expect(fan.messages[2]).toMatchObject({ runsBat: 1 });
+  });
+
+  it("never advances a cursor past a missing SQL sequence", async () => {
+    await expectSubscribers(2);
+    await db.insert(balls).values([ball(1), ball(3)]);
+    const fan = connect(0, remoteUrl);
+    await fan.expectBalls(1);
+    await db.insert(balls).values(ball(2));
+    await publish({ matchId, seq: 2 });
+    await fan.expectBalls(1, 2, 3);
+  });
+
+  it("catches up an open socket on resubscription without waiting for a later ball", async () => {
+    await expectSubscribers(2);
+    await runner.tick();
+    const fan = connect(0, remoteUrl);
+    await fan.expectBalls(1);
+    await subscriber.close();
+    await expectSubscribers(1);
+    await runner.tick();
+    await runner.tick();
+    expect(fan.messages).toHaveLength(1);
+    await subscriber.connect();
+    await expectSubscribers(2);
+    await fan.expectBalls(1, 2, 3);
+    await runner.tick();
+    await fan.expectBalls(1, 2, 3, 4);
+  });
+
+  it("preserves notifications arriving between a replay snapshot and delivery", async () => {
+    await expectSubscribers(2);
+    await runner.tick();
+    await runner.tick();
+    const read = remoteStore.after;
+    let release!: () => void;
+    let captured!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const snapshot = new Promise<void>(resolve => { captured = resolve; });
+    vi.spyOn(remoteStore, "after").mockImplementationOnce(async (...args) => {
+      const rows = await read(...args);
+      captured();
+      await gate;
+      return rows;
+    });
+    const fan = connect(0, remoteUrl);
+    await snapshot;
+    try {
+      const live = connect(2, remoteUrl);
+      await runner.tick();
+      await runner.tick();
+      await live.expectBalls(3, 4);
+      expect(fan.messages).toEqual([]);
+    } finally {
+      release();
+    }
+    await fan.expectBalls(1, 2, 3, 4);
+    await runner.tick();
+    await fan.expectBalls(1, 2, 3, 4, 5);
+  });
 });
 
 it("closes malformed subscriptions and unknown matches with policy violation", async () => {

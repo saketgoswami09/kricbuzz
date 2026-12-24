@@ -103,6 +103,16 @@ describe("demo match subscription", () => {
     expect(state.matches).toEqual(["demo"]);
   });
 
+  it("exposes a known initial history gap as replaying until the missing balls arrive", async () => {
+    const socket = await start([ball(1), ball(3)]);
+    socket.onopen?.();
+    expect(state.connection).toBe("replaying");
+    socket.sendBall(ball(2));
+    expect(state.connection).toBe("replaying");
+    socket.sendBall(ball(3));
+    expect(state.connection).toBe("live");
+  });
+
   it("opens the socket while the leaderboard is pending and keeps live state when it resolves", async () => {
     let resolve!: (response: Response) => void;
     const pending = new Promise<Response>(done => { resolve = done; });

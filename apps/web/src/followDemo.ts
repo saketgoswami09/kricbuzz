@@ -47,6 +47,7 @@ export function followDemo(publish: (state: MatchState) => void) {
   let delay = 1000;
   let matchIds: string[] = [];
   let balls: Ball[] = [];
+  let historyEnd = 0;
   let initialInnings: number | undefined;
   let connection: MatchState["connection"] = "loading";
   let leaderboard: MatchState["leaderboard"] = "loading";
@@ -101,22 +102,27 @@ export function followDemo(publish: (state: MatchState) => void) {
       return;
     }
     const active = socket;
-    let replayThrough = 0;
-    socket.onopen = status === "connecting" ? () => update("live") : async () => {
+    let replayThrough = historyEnd;
+    socket.onopen = status === "connecting"
+      ? () => update(cursor() >= replayThrough ? "live" : "replaying")
+      : checkReplay;
+
+    async function checkReplay() {
       // The hub sends no end-of-replay marker. Check the committed high-water
       // mark without buffering frames or adding HTTP results to the feed.
       const since = cursor();
       replayThrough = Infinity;
       update("replaying");
       try {
-        const snapshot = await get<{ balls: Ball[] }>(matchPath + "/balls?since=" + since, signal);
+        const snapshot = await get<{ balls: Ball[] }>(matchPath + "/balls?since=" + since,
+          AbortSignal.any([signal, AbortSignal.timeout(10000)]));
         if (socket !== active) return;
         replayThrough = snapshot.balls.at(-1)?.seq ?? since;
         if (cursor() >= replayThrough) update("live");
       } catch {
         if (socket === active) reconnect();
       }
-    };
+    }
     socket.onerror = socket.onclose = reconnect;
     socket.onmessage = event => {
       let frame: (Ball & { type: "ball" }) | { type: "chat"; message: ChatMessage };
@@ -161,6 +167,7 @@ export function followDemo(publish: (state: MatchState) => void) {
         if (ball.seq > saved.length + 1) break;
         if (ball.seq > saved.length) saved.push(ball);
       }
+      historyEnd = history.balls.at(-1)?.seq ?? 0;
       balls = saved;
       initialInnings = match.currentInnings;
       window.addEventListener("offline", pause, { signal });

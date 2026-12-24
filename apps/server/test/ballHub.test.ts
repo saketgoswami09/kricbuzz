@@ -13,6 +13,7 @@ import { attachBallHub } from "../src/ballHub.js";
 import { createBallStore } from "../src/ballStore.js";
 import { balls, chatMessages, matches, users } from "../src/schema.js";
 import { createSimulatorRunner } from "../src/simulatorRunner.js";
+import { fakeLlm } from "./fakeLlm.js";
 
 const pool = new Pool({
   connectionString: process.env.TEST_DATABASE_URL ?? "postgres://krikbuzz:krikbuzz@127.0.0.1:54321/krikbuzz"
@@ -22,8 +23,8 @@ const redisUrl = process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:63791";
 const channel = `test:balls:${randomUUID()}`;
 const publisher = createBallRedis(redisUrl);
 const publish = ballPublisher(publisher, channel);
-const moderate = vi.fn(async () => true);
-const server = createServer(createApp(pool, publish, { redis: publisher, moderate }));
+const llm = fakeLlm();
+const server = createServer(createApp(pool, publish, { redis: publisher, llm }));
 const store = createBallStore(db);
 let stopHub: () => void;
 let matchId: string;
@@ -170,7 +171,7 @@ describe("Redis fan-out between independent servers", () => {
   beforeEach(async () => {
     const remotePublisher = createBallRedis(redisUrl);
     const remote = createServer(createApp(pool, ballPublisher(remotePublisher, channel), {
-      redis: remotePublisher, moderate
+      redis: remotePublisher, llm
     }));
     subscriber = createBallRedis(redisUrl);
     // Keep the safety check outside the test window so it cannot mask lost notifications.
@@ -201,7 +202,7 @@ describe("Redis fan-out between independent servers", () => {
     const post = (text: string) => request(server).post(`/api/matches/${matchId}/chat`)
       .set("Authorization", `Bearer ${body.token}`).send({ text });
     try {
-      moderate.mockResolvedValueOnce(false);
+      llm.moderateChat.mockResolvedValueOnce({ decision: "block" });
       await post("Rejected").expect(422);
       await post("  Great catch!  ").expect(201, "");
       const [saved] = await db.select().from(chatMessages).where(eq(chatMessages.matchId, matchId));

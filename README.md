@@ -113,8 +113,8 @@ An explicit demo reset clears the match's predictions along with its balls.
 
 ## Fan chat
 
-Apply migration `0005_chat_messages` and configure moderation before accepting
-chat. `POST /api/matches/:id/chat` requires a fan's Bearer token and JSON
+Apply migration `0005_chat_messages` before accepting chat.
+`POST /api/matches/:id/chat` requires a fan's Bearer token and JSON
 such as `{"text":"Great catch!"}`. The server trims the text and accepts
 1–500 Unicode code points. Invalid input returns 400 and a body over 8 KiB
 returns 413. Invalid sessions return 401, admins receive 403 and unknown
@@ -126,13 +126,24 @@ by moderation uses a slot and returns 422. Approved text is saved in
 `chat_messages` with the match ID, authenticated user ID and PostgreSQL
 timestamp. Success returns 201 with an empty body.
 
-The default server returns 503 for valid chat submissions until a moderation
-provider is configured. Choose a provider, supply its credentials and pass
-its adapter as `moderate` alongside `redis` in the third argument to
-`createApp` in `apps/server/src/runServer.ts`. The adapter must resolve
-`true` to approve the text, resolve `false` to reject it or throw when a
-decision is unavailable. A Redis rate-limit or moderation failure returns 503
-without storing the message.
+Set these variables in the server process environment before running
+`npm run dev:server`. Use `.env.example` as a reference. The server reads
+`process.env` directly. Keep the key out of Git and client code.
+
+- `LLM_PROVIDER=groq` selects the Groq adapter for `LlmClient`.
+- `LLM_API_KEY` holds your private Groq API key.
+- `LLM_MODEL=llama-3.3-70b-versatile` selects Llama 3.3 70B.
+
+The server checks a local list of abusive words first. A match always
+returns 422. For other messages, Groq receives the chat as JSON data and
+must return exactly `{"decision":"allow"}` or `{"decision":"block"}`.
+Each attempt has a three-second timeout. The server retries transient
+errors, including provider rate limits, once.
+
+Missing or unsupported configuration triggers a startup warning. In that
+case, or if Groq fails or returns invalid JSON, the local list decides
+whether to accept the message. Blocked messages are never stored or
+broadcast. A Redis rate-limit failure returns 503.
 
 After PostgreSQL commits an approved message, the server publishes it on
 `krikbuzz:chat`. Each server forwards the event to open `/ws` subscriptions

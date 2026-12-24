@@ -6,12 +6,25 @@ import type { createClient } from "redis";
 import { jsonBody, requireAuth } from "./auth.js";
 import { createBallStore } from "./ballStore.js";
 import { chatChannel, type ChatEvent } from "./chatEvents.js";
+import type { LlmClient } from "./llm.js";
 import { chatMessages } from "./schema.js";
 
 export interface ChatServices {
   redis: Pick<ReturnType<typeof createClient>, "eval" | "publish">;
-  // Resolve true to approve, false to reject, or throw if no decision is available.
-  moderate?: (text: string) => Promise<boolean>;
+  llm?: LlmClient;
+}
+
+const abuseWords = /\b(?:idiot|moron|stupid|asshole|bastard|bitch|fuck|fucker|fucking|shit|cunt|dickhead|retard)\b/i;
+
+async function approveChat(text: string, llm?: LlmClient) {
+  // A model response cannot override a local match.
+  if (abuseWords.test(text.normalize("NFKC"))) return false;
+  if (!llm) return true;
+  try {
+    return (await llm.moderateChat(text)).decision !== "block";
+  } catch {
+    return true;
+  }
 }
 
 // Use Redis time and a unique member per attempt, even for simultaneous requests.
@@ -51,7 +64,7 @@ export function chatRouter(db: NodePgDatabase, services?: ChatServices) {
       return;
     }
 
-    if (!services?.moderate) {
+    if (!services) {
       res.status(503).json({ error: "Chat unavailable" });
       return;
     }
@@ -66,15 +79,13 @@ export function chatRouter(db: NodePgDatabase, services?: ChatServices) {
         return;
       }
       if (slot !== 1) throw new Error("Invalid rate limit result");
-
-      const approved = await services.moderate(text);
-      if (approved === false) {
-        res.status(422).json({ error: "Chat text rejected" });
-        return;
-      }
-      if (approved !== true) throw new Error("Invalid moderation result");
     } catch {
       res.status(503).json({ error: "Chat unavailable" });
+      return;
+    }
+
+    if (!await approveChat(text, services.llm)) {
+      res.status(422).json({ error: "Chat text rejected" });
       return;
     }
 

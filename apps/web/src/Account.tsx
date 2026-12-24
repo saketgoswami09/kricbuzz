@@ -2,14 +2,16 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { authenticate, expiredEvent, logout } from "./auth";
 
 type Action = "signup" | "login";
-const field = "mt-1 block w-full rounded-lg border border-slate-500 bg-slate-950 px-3 py-2 text-base";
-const button = "min-h-11 rounded-lg px-4 font-semibold hover:bg-white/10 disabled:opacity-60";
+const field = "field mt-1";
+const button = "quiet";
 
 function AuthForm({ action, onSuccess, onCancel }: {
   action: Action;
   onSuccess: (name: string) => void;
   onCancel: () => void;
 }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => { dialog.current?.showModal?.(); }, []);
   const signup = action === "signup";
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -46,7 +48,8 @@ function AuthForm({ action, onSuccess, onCancel }: {
   }
 
   return (
-    <form id="auth-form" aria-labelledby="auth-title" className="panel mx-auto max-w-md p-5"
+    <dialog ref={dialog} aria-labelledby="auth-title" onCancel={onCancel}>
+    <form id="auth-form" aria-labelledby="auth-title" className="p-6"
       onSubmit={submit}>
       <h2 id="auth-title" className="text-lg font-semibold">{signup ? "Create an account" : "Log in"}</h2>
       <fieldset disabled={pending} className="mt-4 space-y-3">
@@ -66,20 +69,21 @@ function AuthForm({ action, onSuccess, onCancel }: {
           <input className={field} name="password" type="password" required maxLength={256}
             autoComplete={signup ? "new-password" : "current-password"}
             aria-describedby={signup ? "password-hint" : undefined} />
-          {signup && <span id="password-hint" className="text-slate-300">At least 8 characters</span>}
+          {signup && <span id="password-hint" className="text-muted">At least 8 characters</span>}
         </label>
-        {error && <p role="alert" className="text-rose-300">{error}</p>}
+        {error && <p role="alert" className="notice">{error}</p>}
       </fieldset>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="submit" disabled={pending} className={button + " bg-indigo-600 hover:bg-indigo-500"}>
+        <button type="submit" disabled={pending} className="action">
           {signup ? "Sign up" : "Log in"}
         </button>
         <button type="button" className={button} onClick={onCancel}>Cancel</button>
       </div>
-      <p role="status" className="text-indigo-200">
+      <p role="status" className="text-pitch">
         {pending && (signup ? "Creating account…" : "Logging in…")}
       </p>
     </form>
+    </dialog>
   );
 }
 
@@ -111,23 +115,23 @@ export function Account({ user, setUser }: { user: string | null; setUser: (user
   }
 
   return (
-    <section aria-label="Account" className="mb-3 text-sm">
+    <section aria-label="Account" className="min-w-0 text-sm">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <p role="status" className="min-w-0 wrap-anywhere text-slate-200">
+        <p role="status" className="min-w-0 wrap-anywhere truncate text-muted max-sm:sr-only max-w-44">
           {user !== null && (user ? "Signed in as " + user : "Signed in")}
         </p>
         {user !== null ? (
-          <button ref={trigger} className={button + " shrink-0 text-indigo-200"} onClick={() => {
+          <button ref={trigger} className={button + " shrink-0 text-pitch"} onClick={() => {
             logout();
             restoreFocus.current = true;
             setUser(null);
           }}>Log out</button>
         ) : (
           <>
-            {expired && <p role="alert" className="text-amber-200">Session expired. Please log in again.</p>}
-            <button ref={action === "signup" ? null : trigger} className={button + " text-indigo-200"} aria-expanded={action === "login"}
+            {expired && <p role="alert" className="absolute top-full right-2 bg-amber-50 p-2 text-warning">Session expired. Please log in again.</p>}
+            <button ref={action === "signup" ? null : trigger} className={button + " max-sm:px-2"} aria-expanded={action === "login"}
               onClick={() => { setExpired(false); setAction(action === "login" ? null : "login"); }}>Log in</button>
-            <button ref={action === "signup" ? trigger : null} className={button + " border border-indigo-300/40"} aria-expanded={action === "signup"}
+            <button ref={action === "signup" ? trigger : null} className="action max-sm:px-3" aria-expanded={action === "signup"}
               onClick={() => { setExpired(false); setAction(action === "signup" ? null : "signup"); }}>Sign up</button>
           </>
         )}

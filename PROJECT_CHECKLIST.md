@@ -55,3 +55,15 @@ and a first delivery committing while a submission waits for the match lock.
 Verified with simulator, restart, prediction, HTTP and client regression tests.
 Recovery preserved all 574 deliveries in a rolled-back copy of the local demo
 history. The full suite and both workspace typechecks passed.
+
+## Fan chat backend
+
+- [x] Require a valid fan session and validate the match and message body.
+- [x] Store approved text with the match, fan and timestamp in PostgreSQL.
+- [x] Enforce five submissions per fan per rolling ten seconds across instances and matches using Redis.
+- [x] Return 422 on a moderation rejection and 503 when Redis or moderation is unavailable.
+- [ ] Select and configure a production moderation provider.
+
+Verified with Vitest and Supertest against PostgreSQL and Redis using a test
+moderation service. Two independent app instances shared the limit, including
+under concurrent submissions.

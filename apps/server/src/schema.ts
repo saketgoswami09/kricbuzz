@@ -64,6 +64,18 @@ export const balls = pgTable("balls", {
   index("balls_match_over_idx").on(table.matchId, table.innings, table.over, table.seq)
 ]);
 
+export const chatMessages = pgTable("chat_messages", {
+  id: serial("id").primaryKey(),
+  matchId: text("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull()
+}, table => [
+  check("chat_messages_text_length", sql`char_length(${table.text}) between 1 and 500`),
+  index("chat_messages_match_id_idx").on(table.matchId),
+  index("chat_messages_user_id_idx").on(table.userId)
+]);
+
 export const predictionBucket = pgEnum("prediction_bucket", ["0-5", "6-10", "11+"]);
 
 export const predictions = pgTable("predictions", {

@@ -111,6 +111,29 @@ Innings numbers increase throughout the match. Each new innings starts at
 over 0, so a fan can predict over 0 in innings 1, 3 and 5 independently.
 An explicit demo reset clears the match's predictions along with its balls.
 
+## Fan chat
+
+Apply migration `0005_chat_messages` and configure moderation before accepting
+chat. `POST /api/matches/:id/chat` requires a fan's Bearer token and JSON
+such as `{"text":"Great catch!"}`. The server trims the text and accepts
+1–500 Unicode code points. Invalid input returns 400 and a body over 8 KiB
+returns 413. Invalid sessions return 401, admins receive 403 and unknown
+matches return 404.
+
+Redis allows five submissions per fan in any rolling ten seconds across
+matches and server instances. The sixth returns 429. A submission rejected
+by moderation uses a slot and returns 422. Approved text is saved in
+`chat_messages` with the match ID, authenticated user ID and PostgreSQL
+timestamp. Success returns 201 with an empty body.
+
+The default server returns 503 for valid chat submissions until a moderation
+provider is configured. Choose a provider, supply its credentials and pass
+its adapter as `moderate` alongside `redis` in the third argument to
+`createApp` in `apps/server/src/runServer.ts`. The adapter must resolve
+`true` to approve the text, resolve `false` to reject it or throw when a
+decision is unavailable. A Redis or moderation failure returns 503 without
+storing the message.
+
 ## Public API and live balls
 
 - `GET /api/health` returns `{"status":"ok"}` without accessing the database.
@@ -174,6 +197,8 @@ latency and network backpressure affect delivery time.
 Start the local services and apply the migrations as above. Run the HTTP,
 simulator and WebSocket tests with
 `npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/predictions.test.ts test/simulatorRunner.test.ts test/ballHub.test.ts`.
+Run the chat tests with `npm test --workspace @krikbuzz/server -- test/chat.test.ts`.
+They use two Redis connections, unique fan IDs and a test moderation service.
 Database tests use `TEST_DATABASE_URL`, defaulting to the same local PostgreSQL
 database. For a separate test database, set `KRIKBUZZ_DATABASE_URL` to the
 test URL when running the migration command. WebSocket tests use

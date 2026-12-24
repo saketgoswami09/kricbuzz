@@ -10,7 +10,7 @@ const pool = new Pool({
   connectionString: process.env.KRIKBUZZ_DATABASE_URL ?? "postgres://krikbuzz:krikbuzz@127.0.0.1:54321/krikbuzz"
 });
 const publisher = createBallRedis();
-const server = createServer(createApp(pool, ballPublisher(publisher)));
+const server = createServer(createApp(pool, ballPublisher(publisher), { redis: publisher }));
 const stopHub = attachBallHub(server, createBallStore(drizzle(pool)), { subscriber: createBallRedis() });
 server.listen(Number(process.env.PORT ?? 3000));
 

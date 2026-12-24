@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import type { PublishBall } from "./ballEvents.js";
+import type { PublishCommentary } from "./commentary.js";
 import { computeScore } from "./computeScore.js";
 import { recoverInnings } from "./matchInnings.js";
 import { balls, matches } from "./schema.js";
@@ -22,7 +23,7 @@ async function recoverState(tx: NodePgDatabase, matchId: string, innings: number
 }
 
 export function createSimulatorRunner(pool: Pool, options: {
-  matchId?: string; seed?: number; publish?: PublishBall
+  matchId?: string; seed?: number; publish?: PublishBall; comment?: PublishCommentary
 } = {}) {
   const matchId = options.matchId ?? "demo";
   const seed = options.seed ?? 1;
@@ -49,9 +50,9 @@ export function createSimulatorRunner(pool: Pool, options: {
         }
 
         const next = generateBall(state, createSeededRng(seed, seq - 1));
-        await tx.insert(balls).values({ matchId, seq, ...next.ball });
+        const [saved] = await tx.insert(balls).values({ matchId, seq, ...next.ball }).returning();
         await tx.update(matches).set({ currentInnings: next.state.innings }).where(eq(matches.id, matchId));
-        return { seq, ball: next.ball, state: next.state };
+        return { seq, ball: next.ball, state: next.state, saved };
       });
 
       cachedSeq = result.seq;
@@ -62,13 +63,27 @@ export function createSimulatorRunner(pool: Pool, options: {
       } catch (error) {
         console.warn("Ball committed but notification failed", error);
       }
+      // Only the writer of the unique (matchId, seq) row schedules commentary.
+      // Redis hints, replay and recovery never start another generation.
+      const comment = options.comment;
+      if (comment) {
+        setImmediate(async () => {
+          try {
+            await comment(result.saved);
+          } catch {
+            console.warn("Commentary unavailable for committed ball", matchId, result.seq);
+          }
+        });
+      }
       return { seq: result.seq, ball: result.ball };
     }
   };
 }
 
-export async function runSimulator(pool: Pool, signal: AbortSignal, publish: PublishBall): Promise<void> {
-  const runner = createSimulatorRunner(pool, { publish });
+export async function runSimulator(
+  pool: Pool, signal: AbortSignal, publish: PublishBall, comment: PublishCommentary
+): Promise<void> {
+  const runner = createSimulatorRunner(pool, { publish, comment });
   let nextDue = Date.now();
   while (!signal?.aborted) {
     await runner.tick();

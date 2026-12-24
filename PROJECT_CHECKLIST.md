@@ -127,3 +127,23 @@ Verified with Vitest and jsdom, including an event arriving before the empty
 
 Verified with Vitest and jsdom. A guest submitted an unsupported question and
 saw the server's refusal in Chrome at 375px and 1440px.
+
+## Live commentary backend
+
+- [x] Publish committed simulator and admin balls independently of asynchronous commentary.
+- [x] Generate at most once per inserted ball and restrict model choices to verified delivery facts.
+- [x] Fall back locally on missing configuration, provider failures, invalid output and timeouts.
+- [x] Forward separate match-scoped commentary frames through Redis, preserving the ball sequence and replaying only balls.
+
+Verified with PostgreSQL, Redis, two HTTP servers, native WebSocket clients,
+a delayed fake LLM and mocked Groq responses. Tests covered late lines,
+duplicate ball notifications, match isolation and reconnect recovery.
+
+## Client live commentary
+
+- [x] Show the first valid live line beneath its matching delivery by sequence number, including when over labels repeat.
+- [x] Buffer early commentary until its ball arrives and keep received lines across reconnects. Only balls advance the replay cursor.
+- [x] Keep feed ordering, scores and chat independent of commentary.
+
+Verified with Vitest and jsdom using both arrival orders, duplicate and invalid
+lines, feed sorting, interleaved chat and a reconnect with a buffered line.

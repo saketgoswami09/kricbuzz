@@ -1,5 +1,8 @@
 import { Pool } from "pg";
 import { ballPublisher, createBallRedis } from "./ballEvents.js";
+import { createCommentaryPublisher } from "./commentary.js";
+import { createLlmClient } from "./llm.js";
+import { loadLlmEnv } from "./llmEnv.js";
 import { runSimulator } from "./simulatorRunner.js";
 
 const pool = new Pool({
@@ -13,7 +16,8 @@ process.once("SIGINT", () => controller.abort());
 process.once("SIGTERM", () => controller.abort());
 
 try {
-  await runSimulator(pool, controller.signal, ballPublisher(publisher));
+  const llm = createLlmClient(loadLlmEnv(process.env));
+  await runSimulator(pool, controller.signal, ballPublisher(publisher), createCommentaryPublisher(publisher, llm));
 } finally {
   publisher.destroy();
   await pool.end();

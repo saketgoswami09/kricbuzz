@@ -128,14 +128,14 @@ timestamp. Success returns 201 with an empty body.
 
 ## Server AI configuration
 
-Set these variables in the repository root's `.env` or the server process
-environment before running `npm run dev:server`. Process variables take
+Set these variables in the repository root's `.env` or the process
+environment for `npm run dev:server` and `npm run simulate`. Process variables take
 precedence. Use `.env.example` as a reference and keep the key out of Git
-and client code. Restart the server after changing `.env`.
+and client code. Restart both processes after changing `.env`.
 
-- `LLM_PROVIDER=groq` selects the shared Groq adapter for chat and match questions.
+- `LLM_PROVIDER=groq` selects the shared Groq adapter for chat, match questions and commentary.
 - `LLM_API_KEY` holds your private Groq API key.
-- `LLM_MODEL=llama-3.3-70b-versatile` selects Llama 3.3 70B.
+- `LLM_MODEL` selects a model available to your Groq account that supports JSON mode.
 
 The server checks a local list of abusive words first. A match always
 returns 422. For other messages, Groq receives the chat as JSON data and
@@ -200,10 +200,36 @@ questions skip Groq entirely.
 Start the simulator in a separate terminal with `npm run simulate` using the
 same PostgreSQL database. Connect to `ws://localhost:3000/ws?matchId=demo&since=0`
 on the HTTP server's port. Each ball frame is a stored ball row with an additional
-`"type":"ball"` field. To resume, pass the last received `seq` as `since`.
+`"type":"ball"` field. To resume, pass the last consecutive **ball** `seq` as `since`.
 
 Both parameters are required exactly once. Unknown matches and invalid cursors
 close with code `1008`. Database failures close with code `1011`.
+
+### Live commentary
+
+Each match subscription can receive a separate WebSocket frame like this one.
+
+```json
+{"type":"commentary","seq":123,"text":"Demo Bowler 1 to Demo Batter 1, 2 runs."}
+```
+
+Match the line to the ball by `seq`. A line can arrive after later deliveries.
+Only ball frames advance the cursor. Commentary is live only, with no stored
+history or replay on reconnect. A process crash or Redis outage can lose a
+line. Ball recovery still reads PostgreSQL.
+
+The simulator and admin route publish the ball immediately after commit.
+Only the writer of the unique match and sequence starts commentary, so
+additional servers, repeated notifications and replay never call Groq again.
+The writer uses the inserted row and `computeScore` to build short phrasings.
+Groq can select one of those exact lines. Missing configuration, an invalid
+reply, a provider error or a three-second timeout selects the first verified
+line locally. There is no model retry for commentary.
+
+The writer publishes the line on `krikbuzz:commentary`. Each server forwards
+it only to that match's sockets. If a line arrives before its ball finishes
+loading, the hub holds it until the ball is sent. Each socket can hold up to
+32 such lines and drops further early lines while full.
 
 ### Continuous innings and restart recovery
 
@@ -251,7 +277,9 @@ simulator and WebSocket tests with
 `npm test --workspace @krikbuzz/server -- test/app.test.ts test/auth.test.ts test/predictions.test.ts test/simulatorRunner.test.ts test/ballHub.test.ts`.
 Run the chat and WebSocket tests with
 `npm test --workspace @krikbuzz/server -- test/chat.test.ts test/ballHub.test.ts`.
-They use unique fan and match IDs and a test moderation service.
+Run the focused commentary tests with
+`npm test --workspace @krikbuzz/server -- test/commentary.test.ts test/llm.test.ts test/ballHub.test.ts test/simulatorRunner.test.ts`.
+These tests use unique fan and match IDs, fake model clients and mocked Groq HTTP responses.
 Database tests use `TEST_DATABASE_URL`, defaulting to the same local PostgreSQL
 database. For a separate test database, set `KRIKBUZZ_DATABASE_URL` to the
 test URL when running the migration command. WebSocket tests use

@@ -161,7 +161,7 @@ function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<
   );
 }
 
-function Delivery({ ball, boundary }: { ball: Ball; boundary: boolean }) {
+function Delivery({ ball, boundary, commentary }: { ball: Ball; boundary: boolean; commentary?: string }) {
   const { tone, mark, text } = outcome(ball);
   return (
     <li>
@@ -176,6 +176,11 @@ function Delivery({ ball, boundary }: { ball: Ball; boundary: boolean }) {
           <p className="mt-0.5 text-[13px] wrap-anywhere text-muted sm:text-sm">
             {ball.bowler} to {ball.batter}
           </p>
+          {commentary && (
+            <p className="mt-1.5 border-l-2 border-grass/40 pl-2 wrap-anywhere text-pitch">
+              <span className="sr-only">Live commentary. </span>{commentary}
+            </p>
+          )}
         </div>
         <span className="sr-only">#{ball.seq}</span>
       </div>
@@ -185,7 +190,7 @@ function Delivery({ ball, boundary }: { ball: Ball; boundary: boolean }) {
 
 const pageSize = 30;
 
-function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: number }) {
+function BallFeed({ balls, innings, commentary }: Pick<MatchState, "balls" | "commentary"> & { innings: number }) {
   const [newest, setNewest] = useState(true);
   const [limit, setLimit] = useState(pageSize);
   const feed = useRef<HTMLElement>(null);
@@ -230,7 +235,8 @@ function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: num
         {balls.length === 0 ? <p className="p-8 text-center text-muted">Waiting for the first ball…</p> : (
           <ol className="divide-y divide-rule">
             {visible.map((ball, i) => (
-              <Delivery key={ball.seq} ball={ball} boundary={ball.innings !== (visible[i - 1]?.innings ?? anchor?.innings ?? innings)} />
+              <Delivery key={ball.seq} ball={ball} commentary={commentary?.get(ball.seq)}
+                boundary={ball.innings !== (visible[i - 1]?.innings ?? anchor?.innings ?? innings)} />
             ))}
           </ol>
         )}
@@ -360,7 +366,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                 )}
                 <div className="mt-2 grid items-start gap-2 md:mt-5 md:grid-cols-[minmax(0,1fr)_minmax(320px,36%)] md:gap-5">
                   <div className={visibility("Live")}>
-                    <BallFeed balls={state.balls} innings={current.innings} />
+                    <BallFeed balls={state.balls} innings={current.innings} commentary={state.commentary} />
                   </div>
                   <div className="space-y-2 md:space-y-4">
                     <div className={visibility("Predict") + " space-y-2 md:space-y-4"}>

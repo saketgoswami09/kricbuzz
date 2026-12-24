@@ -1,5 +1,6 @@
 import { createClient } from "redis";
 import { chatChannel, parseChatEvent, type ChatEvent } from "./chatEvents.js";
+import { commentaryChannel, parseCommentary, type CommentaryEvent } from "./commentary.js";
 
 export type BallEvent = { matchId: string; seq: number };
 export type PublishBall = (event: BallEvent) => Promise<void>;
@@ -29,6 +30,7 @@ export function subscribeToMatchEvents(
   channel: string = defaultChannel,
   notify: (event: BallEvent) => void,
   notifyChat: (event: ChatEvent) => void,
+  notifyCommentary: (event: CommentaryEvent) => void,
   recover: () => void
 ) {
   function receive(message: string) {
@@ -48,11 +50,19 @@ export function subscribeToMatchEvents(
     if (event) notifyChat(event);
   }
 
+  function receiveCommentary(payload: string) {
+    const event = parseCommentary(payload);
+    if (event) notifyCommentary(event);
+  }
+
   async function ready() {
     // node-redis restores acknowledged subscriptions before emitting ready.
-    // Subscribe independently so a chat failure cannot delay ball recovery.
+    // Subscribe independently so live-only events cannot delay ball recovery.
     void subscriber.subscribe(chatChannel, receiveChat).catch(error => {
       if (subscriber.isOpen) console.warn("Chat subscription failed", error);
+    });
+    void subscriber.subscribe(commentaryChannel, receiveCommentary).catch(error => {
+      if (subscriber.isOpen) console.warn("Commentary subscription failed", error);
     });
     try {
       await subscriber.subscribe(channel, receive);

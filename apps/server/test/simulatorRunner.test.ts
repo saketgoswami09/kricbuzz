@@ -109,6 +109,27 @@ describe("simulator runner", () => {
     }
   });
 
+  it("only schedules the committed row and isolates commentary publication failures", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const comment = vi.fn().mockRejectedValue(new Error("Redis unavailable"));
+    const publish = vi.fn().mockResolvedValue(undefined);
+    const runner = createSimulatorRunner(pool, { matchId, publish, comment });
+    try {
+      await expect(runner.tick()).rejects.toThrow("does not exist");
+      await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+      await expect(runner.tick()).resolves.toMatchObject({ seq: 1 });
+      await vi.waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
+      const [row] = await db.select().from(balls).where(eq(balls.matchId, matchId));
+      expect(comment).toHaveBeenCalledExactlyOnceWith(row);
+      expect(publish).toHaveBeenCalledBefore(comment);
+    } finally {
+      warn.mockRestore();
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
+
   it("continues sequence numbers after a runner restart", async () => {
     const matchId = `sim-${randomUUID()}`;
     await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });

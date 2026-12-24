@@ -11,6 +11,7 @@ import { createApp } from "../src/app.js";
 import { ballPublisher, createBallRedis } from "../src/ballEvents.js";
 import { attachBallHub } from "../src/ballHub.js";
 import { createBallStore } from "../src/ballStore.js";
+import { createCommentaryPublisher } from "../src/commentary.js";
 import { balls, chatMessages, matches, users } from "../src/schema.js";
 import { createSimulatorRunner } from "../src/simulatorRunner.js";
 import { fakeLlm } from "./fakeLlm.js";
@@ -189,6 +190,46 @@ describe("Redis fan-out between independent servers", () => {
     await expect.poll(async () => (await publisher.pubSubNumSub(channel))[channel]).toBe(count);
   }
 
+  it("delivers balls immediately across servers and associates delayed commentary only once with its own seq", async () => {
+    await expectSubscribers(2);
+    await db.insert(balls).values([ball(1), ball(1, otherId)]);
+    const local = connect();
+    const remote = connect(0, remoteUrl);
+    const other = connect(0, remoteUrl, otherId);
+    await Promise.all([local.expectBalls(1), remote.expectBalls(1), other.expectBalls(1)]);
+    const model = fakeLlm();
+    let release!: () => void;
+    model.commentary.mockImplementationOnce(lines =>
+      new Promise(resolve => { release = () => resolve({ text: lines[1] }); }));
+    model.commentary.mockRejectedValueOnce(new Error("offline"));
+    const simulator = createSimulatorRunner(pool, {
+      matchId, publish, comment: createCommentaryPublisher(publisher, model)
+    });
+    const tick = simulator.tick();
+    await Promise.all([local.expectBalls(1, 2), remote.expectBalls(1, 2)]);
+    await expect.poll(() => model.commentary.mock.calls.length).toBe(1);
+    expect((await tick).seq).toBe(2);
+    await Promise.all([publish({ matchId, seq: 2 }), publish({ matchId, seq: 2 })]);
+    await simulator.tick();
+    const third = { type: "commentary", seq: 3, text: "Demo Bowler 1 to Demo Batter 1, 1 run." };
+    for (const fan of [local, remote]) {
+      await expect.poll(() => fan.messages.slice(2)).toMatchObject([{ type: "ball", seq: 3 }, third]);
+    }
+    release();
+    const second = { type: "commentary", seq: 2, text: "No run as Demo Batter 1 faces Demo Bowler 1." };
+    for (const fan of [local, remote]) {
+      await expect.poll(() => fan.messages.slice(3)).toEqual([third, second]);
+      expect(fan.messages[1]).not.toHaveProperty("commentary");
+    }
+    await publish({ matchId, seq: 2 });
+    const resumed = connect(1, remoteUrl);
+    await resumed.expectBalls(2, 3);
+    await runner.tick();
+    await resumed.expectBalls(2, 3, 4);
+    expect(other.messages).toHaveLength(1);
+    expect(model.commentary).toHaveBeenCalledTimes(2);
+  });
+
   it("delivers only approved chat to the matching sockets on both servers and replays only balls", async () => {
     await expectSubscribers(2);
     await db.insert(balls).values([ball(1), ball(1, otherId)]);
@@ -245,10 +286,16 @@ describe("Redis fan-out between independent servers", () => {
       await db.update(users).set({ role: "admin" }).where(eq(users.email, email));
       await request(server).post(`/api/matches/${matchId}/simulate`)
         .set("Authorization", `Bearer ${body.token}`).expect(200);
-      await Promise.all([local.expectBalls(1, 2), a.expectBalls(1, 2), b.expectBalls(1, 2)]);
+      for (const fan of [local, a, b]) {
+        await expect.poll(() => fan.messages.slice(1)).toMatchObject([
+          { type: "ball", seq: 2 }, { type: "commentary", seq: 2, text: "Demo Bowler 1 to Demo Batter 1, no run." }
+        ]);
+      }
       expect(reads).toHaveBeenCalledTimes(1);
       await runner.tick();
-      await Promise.all([local.expectBalls(1, 2, 3), a.expectBalls(1, 2, 3), b.expectBalls(1, 2, 3)]);
+      for (const fan of [local, a, b]) {
+        await expect.poll(() => fan.messages.slice(3)).toMatchObject([{ type: "ball", seq: 3 }]);
+      }
       expect(a.messages).toEqual(local.messages);
     } finally {
       await db.delete(users).where(eq(users.email, email));
@@ -299,6 +346,38 @@ describe("Redis fan-out between independent servers", () => {
     await expect.poll(() => fan.messages.slice(3)).toEqual([{ type: "chat", message }]);
     await runner.tick();
     await expect.poll(() => fan.messages.slice(4)).toMatchObject([{ type: "ball", seq: 4, matchId }]);
+    await publisher.publish("krikbuzz:commentary", JSON.stringify({ matchId, seq: 4, text: "No run." }));
+    await expect.poll(() => fan.messages.slice(5)).toEqual([{ type: "commentary", seq: 4, text: "No run." }]);
+  });
+
+  it("holds a fast live line until the corresponding SQL row reaches the socket", async () => {
+    await expectSubscribers(2);
+    await runner.tick();
+    const fan = connect(0, remoteUrl);
+    await fan.expectBalls(1);
+    const read = remoteStore.after;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(remoteStore, "after").mockImplementationOnce(async (...args) => {
+      await gate;
+      return read(...args);
+    });
+    try {
+      await runner.tick();
+      const line = { matchId, seq: 2, text: "No run." };
+      await publisher.publish("krikbuzz:commentary", "invalid");
+      await publisher.publish("krikbuzz:commentary", JSON.stringify({ ...line, seq: 1, text: " " }));
+      await publisher.publish("krikbuzz:commentary", JSON.stringify({ ...line, private: true }));
+      // A later frame on the same Redis subscription confirms processing through seq 2.
+      await publisher.publish("krikbuzz:commentary", JSON.stringify({ matchId, seq: 1, text: "2 runs." }));
+      await expect.poll(() => fan.messages.slice(1)).toEqual([{ type: "commentary", seq: 1, text: "2 runs." }]);
+    } finally {
+      release();
+    }
+    await expect.poll(() => fan.messages.slice(2)).toMatchObject([
+      { type: "ball", seq: 2 }, { type: "commentary", seq: 2 }
+    ]);
+    expect(fan.messages[3]).toEqual({ type: "commentary", seq: 2, text: "No run." });
   });
 
   it("preserves notifications arriving between a replay snapshot and delivery", async () => {

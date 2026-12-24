@@ -61,6 +61,28 @@ it.each(["invalid", "null", "{}", '{"answer":1}', '{"answer":"5 runs.","extra":1
   }
 );
 
+it("offers Groq only verified lines and rejects invented or malformed commentary", async () => {
+  const lines = ["B to A, no run.", "No run as A faces B."];
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(completion(JSON.stringify({ text: lines[1] })));
+  vi.stubGlobal("fetch", fetch);
+  const client = createLlmClient(config)!;
+  expect(await client.commentary(lines)).toEqual({ text: lines[1] });
+  const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+  expect(body.response_format).toEqual({ type: "json_object" });
+  expect(body.messages[1]).toEqual({ role: "user", content: JSON.stringify({ lines }) });
+  for (const content of ["invalid", "null", '{"text":"Six!"}', '{"text":"B to A, no run.","seq":1}']) {
+    fetch.mockResolvedValueOnce(completion(content));
+    await expect(client.commentary(lines)).rejects.toThrow();
+  }
+});
+
+it("does not retry a failed commentary generation", async () => {
+  const fetch = vi.fn(async () => Response.json({ error: { message: "Limited" } }, { status: 429 }));
+  vi.stubGlobal("fetch", fetch);
+  await expect(createLlmClient(config)!.commentary(["No run."])).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
 it("retries a provider 429 only once", async () => {
   const fetch = vi.fn(async () => Response.json({ error: { message: "Limited" } }, { status: 429 }));
   vi.stubGlobal("fetch", fetch);

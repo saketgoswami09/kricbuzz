@@ -3,10 +3,17 @@ import { WebSocket, WebSocketServer } from "ws";
 import { subscribeToMatchEvents, type BallEvent, type createBallRedis } from "./ballEvents.js";
 import { parseSince, type createBallStore } from "./ballStore.js";
 import type { ChatEvent } from "./chatEvents.js";
+import type { CommentaryEvent } from "./commentary.js";
 
 const batchSize = 256;
 
-type Subscription = { socket: WebSocket; since: number; reading: boolean; pending: number };
+type Subscription = {
+  socket: WebSocket;
+  since: number;
+  reading: boolean;
+  pending: number;
+  earlyLines: Map<number, string>;
+};
 type HubOptions = {
   subscriber: ReturnType<typeof createBallRedis>;
   channel?: string;
@@ -37,6 +44,11 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
         if (fan.socket.readyState !== WebSocket.OPEN) continue;
         for (const frame of frames) fan.socket.send(frame);
         fan.since = since + frames.length;
+        for (const [seq, line] of fan.earlyLines) {
+          if (seq > fan.since) continue;
+          fan.earlyLines.delete(seq);
+          fan.socket.send(line);
+        }
         fan.reading = false;
         if ((frames.length === batchSize || fan.pending > fan.since) && fan.socket.bufferedAmount === 0) {
           nextPage.push(fan);
@@ -76,6 +88,18 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
     }
   }
 
+  function notifyCommentary({ matchId, seq, text }: CommentaryEvent) {
+    const fans = matches.get(matchId);
+    if (!fans) return;
+    const frame = JSON.stringify({ type: "commentary", seq, text });
+    for (const fan of fans) {
+      if (fan.socket.readyState !== WebSocket.OPEN) continue;
+      // A fast fallback can beat the SQL read. Bound the wait list for slow fans.
+      if (seq <= fan.since) fan.socket.send(frame);
+      else if (fan.earlyLines.size < 32) fan.earlyLines.set(seq, frame);
+    }
+  }
+
   // Pub/sub is lossy, including a crash between COMMIT and PUBLISH with no
   // later notification. Check only match heads, never poll each socket's cursor.
   let checking = false;
@@ -90,7 +114,9 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
       checking = false;
     }
   }
-  const unsubscribe = subscribeToMatchEvents(options.subscriber, options.channel, notify, notifyChat, recover);
+  const unsubscribe = subscribeToMatchEvents(
+    options.subscriber, options.channel, notify, notifyChat, notifyCommentary, recover
+  );
   const timer = setInterval(recover, options.recoveryMs ?? 400);
 
   hub.on("connection", async (socket, request) => {
@@ -111,7 +137,7 @@ export function attachBallHub(server: Server, store: ReturnType<typeof createBal
         return;
       }
       if (socket.readyState !== WebSocket.OPEN) return;
-      const fan = { socket, since, reading: false, pending: 0 };
+      const fan: Subscription = { socket, since, reading: false, pending: 0, earlyLines: new Map() };
       const fans = matches.get(matchId) ?? new Set<Subscription>();
       matches.set(matchId, fans);
       fans.add(fan);

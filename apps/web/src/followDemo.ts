@@ -1,13 +1,19 @@
 import type { ChatEvent } from "../../server/src/chatEvents";
+import type { CommentaryEvent } from "../../server/src/commentary";
 import { matchId, matchPath, type Ball, type Match } from "./match";
 
 type LeaderboardEntry = { userId: string; name: string; points: number };
 type ChatMessage = ChatEvent["message"];
+type MatchFrame =
+  | (Ball & { type: "ball" })
+  | { type: "chat"; message: ChatMessage }
+  | ({ type: "commentary" } & Pick<CommentaryEvent, "seq" | "text">);
 
 export type MatchState = {
   matches?: readonly string[];
   connection: "replaying" | "loading" | "error" | "connecting" | "live" | "disconnected" | "reconnecting";
   balls: readonly Ball[];
+  commentary?: ReadonlyMap<number, string>;
   initialInnings?: number;
   leaderboard: "loading" | "error" | readonly LeaderboardEntry[];
   chat: readonly ChatMessage[];
@@ -47,6 +53,7 @@ export function followDemo(publish: (state: MatchState) => void) {
   let delay = 1000;
   let matchIds: string[] = [];
   let balls: Ball[] = [];
+  let commentary = new Map<number, string>();
   let historyEnd = 0;
   let initialInnings: number | undefined;
   let connection: MatchState["connection"] = "loading";
@@ -55,7 +62,7 @@ export function followDemo(publish: (state: MatchState) => void) {
   const cursor = () => balls.at(-1)?.seq ?? 0;
   function update(status = connection) {
     connection = status;
-    publish({ matches: matchIds, balls, initialInnings, connection, leaderboard, chat });
+    publish({ matches: matchIds, balls, commentary, initialInnings, connection, leaderboard, chat });
   }
 
   async function loadLeaderboard() {
@@ -125,11 +132,20 @@ export function followDemo(publish: (state: MatchState) => void) {
     }
     socket.onerror = socket.onclose = reconnect;
     socket.onmessage = event => {
-      let frame: (Ball & { type: "ball" }) | { type: "chat"; message: ChatMessage };
+      let frame: MatchFrame;
       try {
         frame = JSON.parse(event.data);
       } catch {
         reconnect();
+        return;
+      }
+      if (frame?.type === "commentary") {
+        const { seq, text } = frame;
+        if (!Number.isSafeInteger(seq) || seq <= 0 || commentary.has(seq) ||
+            typeof text !== "string" || !text.trim() || text.length > 160 || /[\r\n\u2028\u2029]/.test(text)) return;
+        // Early lines become visible with the next update that includes their ball.
+        commentary = new Map(commentary).set(seq, text);
+        if (seq <= cursor()) update();
         return;
       }
       if (frame?.type === "chat") {

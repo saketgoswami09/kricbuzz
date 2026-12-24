@@ -21,7 +21,7 @@ Ask before changing this contract. Match-scoped HTTP routes below use the prefix
 | `POST /api/auth/login` | Accept `{email,password}`. |
 | `GET /api/matches` | List matches. |
 | `GET …/balls?since=<seq>` | Return `{"balls":[...]}` containing every ball after `seq`. |
-| `WS /ws?matchId=<id>&since=<seq>` | Send each ball as JSON with `"type":"ball"` and integer `seq`. Send approved, committed chat for the subscribed match as `{"type":"chat","message":{"id":"...","userId":"...","name":"...","text":"...","createdAt":"..."}}`. Chat is live only. The `since` cursor applies only to balls. |
+| `WS /ws?matchId=<id>&since=<seq>` | Send each ball as JSON with `"type":"ball"` and integer `seq`. Send approved, committed chat for the subscribed match as `{"type":"chat","message":{"id":"...","userId":"...","name":"...","text":"...","createdAt":"..."}}`. Send live commentary as `{"type":"commentary","seq":123,"text":"..."}` using the persisted ball's sequence. Chat and commentary are live only and never replayed. Only ball frames advance the `since` cursor. |
 | `POST …/predictions` | Accept `{innings,over,bucket}`. `over` is 0-indexed (first over is `0`). Allowed buckets are `"0-5"`, `"6-10"`, and `"11+"`. |
 | `GET …/leaderboard` | Return the match leaderboard. |
 | `POST …/chat` | Accept `{text}`. Limit to five messages per ten seconds. Return HTTP 422 for abusive text. |
@@ -41,7 +41,7 @@ Both auth endpoints return `{"token":"...","user":{...}}`. Use Bearer authentica
 - Assign consecutive, increasing sequence numbers per match. Never reuse or skip a number.
 - Compute the scoreboard from the balls table. Never store it separately.
 - On reconnect, the client sends its last sequence number. Replay every subsequent ball in order before switching to live delivery, without duplicates or gaps.
-- Generate AI commentary asynchronously. Ball broadcasts must never wait for commentary.
+- Publish the ball immediately after commit. Only the writer schedules asynchronous commentary from the inserted row. Ball broadcasts must never wait for commentary. Match lines by `seq` because they can finish out of order.
 - Retrieve facts from SQL. The LLM may only phrase those facts. Refuse questions the data cannot answer.
 - Enforce fan and admin roles on the server only.
 

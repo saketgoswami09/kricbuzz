@@ -41,6 +41,26 @@ it.each(["invalid", "null", "[]", "{}", '{"decision":"yes"}', '{"decision":"allo
   }
 );
 
+it("sends the question and verified answers as data in JSON mode", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(completion('{"answer":"5 runs."}'));
+  vi.stubGlobal("fetch", fetch);
+  const question = "How many runs?";
+  const answers = ["5 runs.", "The innings has 5 runs."];
+  expect(await createLlmClient(config)!.answerQuestion(question, answers)).toEqual({ answer: "5 runs." });
+  const body = JSON.parse(String(fetch.mock.calls[0][1]?.body));
+  expect(body.model).toBe(config.LLM_MODEL);
+  expect(body.response_format).toEqual({ type: "json_object" });
+  expect(body.messages[0].role).toBe("system");
+  expect(body.messages[1]).toEqual({ role: "user", content: JSON.stringify({ question, answers }) });
+});
+
+it.each(["invalid", "null", "{}", '{"answer":1}', '{"answer":"5 runs.","extra":1}', '{"answer":"99 runs."}'])(
+  "rejects unverified answer output %s", async content => {
+    vi.stubGlobal("fetch", async () => completion(content));
+    await expect(createLlmClient(config)!.answerQuestion("Runs?", ["5 runs."])).rejects.toThrow();
+  }
+);
+
 it("retries a provider 429 only once", async () => {
   const fetch = vi.fn(async () => Response.json({ error: { message: "Limited" } }, { status: 429 }));
   vi.stubGlobal("fetch", fetch);

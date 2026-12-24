@@ -126,11 +126,13 @@ by moderation uses a slot and returns 422. Approved text is saved in
 `chat_messages` with the match ID, authenticated user ID and PostgreSQL
 timestamp. Success returns 201 with an empty body.
 
+## Server AI configuration
+
 Set these variables in the server process environment before running
 `npm run dev:server`. Use `.env.example` as a reference. The server reads
 `process.env` directly. Keep the key out of Git and client code.
 
-- `LLM_PROVIDER=groq` selects the Groq adapter for `LlmClient`.
+- `LLM_PROVIDER=groq` selects the shared Groq adapter for chat and match questions.
 - `LLM_API_KEY` holds your private Groq API key.
 - `LLM_MODEL=llama-3.3-70b-versatile` selects Llama 3.3 70B.
 
@@ -169,6 +171,30 @@ the `since` cursor.
   containing every ball strictly after the cursor. Omitting `since` defaults to
   `0`; invalid cursors return HTTP 400. Empty or unknown matches return an empty
   balls array.
+
+### Match questions
+
+Guests can send `POST /api/matches/:id/ask` with a JSON body such as
+`{"question":"What's the current score?"}`. The response contains one
+string field, `answer`. The server accepts 1–500 Unicode code points after
+trimming. Invalid questions return HTTP 400, bodies over 8 KiB return 413
+and unknown matches return 404.
+
+Questions use the current innings. Examples include “How many wickets have
+fallen?”, “How many overs have been completed?”, “What is the run rate?” and
+“Who bowled the last ball?” The endpoint also covers runs, legal deliveries,
+innings number, overs bowled and the last delivery's batter, runs and wickets.
+It recognizes a limited set of English phrasings. Unsupported questions and
+requests for a delivery before the first ball of the innings return HTTP 200
+with `{"answer":"I can't answer that from the stored match data."}`.
+
+The server reads the same PostgreSQL snapshot as the scoreboard and builds
+two phrasings from the relevant facts. Groq can select either wording.
+The server uses the first wording if configuration is missing, the provider
+fails or the model returns anything outside those choices. Unsupported
+questions skip Groq entirely.
+
+### Live ball delivery
 
 Start the simulator in a separate terminal with `npm run simulate` using the
 same PostgreSQL database. Connect to `ws://localhost:3000/ws?matchId=demo&since=0`

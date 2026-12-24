@@ -87,7 +87,8 @@ history. The full suite and both workspace typechecks passed.
 - [x] Require a valid fan session and validate the match and message body.
 - [x] Store approved text with the match, fan and timestamp in PostgreSQL.
 - [x] Enforce five submissions per fan per rolling ten seconds across instances and matches using Redis.
-- [x] Return 422 on a moderation rejection and 503 when Redis or moderation is unavailable.
+- [x] Return 422 on a moderation rejection and 503 when Redis cannot enforce the limit.
+- [x] Use the local abuse list when Groq configuration is missing or moderation fails.
 - [x] Publish approved chat after commit and deliver public fields over `/ws` to the matching fans on each server.
 - [x] Exclude rejected and failed inserts from broadcasts. Keep chat live only and preserve ball replay and Redis recovery.
 - [ ] Select and configure a production moderation provider.
@@ -96,6 +97,17 @@ Verified with Vitest and Supertest against PostgreSQL and Redis using a test
 moderation service. Two independent app instances shared the limit, including
 under concurrent submissions. WebSocket tests verified delivery on both servers,
 match isolation, and ball replay for a later connection without earlier chat.
+
+## Match questions backend
+
+- [x] Accept public questions with a bounded JSON body and return an answer string.
+- [x] Use PostgreSQL and the scoreboard's innings rules for score and last-delivery questions.
+- [x] Refuse unsupported questions and missing delivery facts before calling Groq.
+- [x] Accept only verified answer phrasings and fall back to a SQL-derived answer on provider failure.
+
+Verified with PostgreSQL, Vitest and Supertest using an injected fake and mocked
+Groq HTTP responses. Tests covered match isolation, innings changes, illegal
+deliveries, malformed input, timeouts, rate limits and invented claims.
 
 ## Client chat
 

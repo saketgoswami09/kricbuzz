@@ -3,6 +3,7 @@ import type { LlmClient } from "../src/llm.js";
 
 export function fakeLlm() {
   return {
+    answerQuestion: vi.fn<LlmClient["answerQuestion"]>(async (_, answers) => ({ answer: answers[0] })),
     moderateChat: vi.fn<LlmClient["moderateChat"]>(async () => ({ decision: "allow" }))
   };
 }

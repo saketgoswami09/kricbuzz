@@ -6,7 +6,7 @@ type JsonRow<T> = Omit<T, "createdAt"> & { createdAt: string };
 // Each selected match opens in its own document, keeping cursors and drafts isolated.
 const selected = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("match");
 export const matchId = selected && selected !== "." && selected !== ".." ? selected : "demo";
-export const matchPath = "/api/matches/" + encodeURIComponent(matchId);
+export const matchPath = `/api/matches/${encodeURIComponent(matchId)}` as const;
 
 export type Ball = JsonRow<typeof balls.$inferSelect>;
 export type Match = JsonRow<typeof matches.$inferSelect> & { score: Score };

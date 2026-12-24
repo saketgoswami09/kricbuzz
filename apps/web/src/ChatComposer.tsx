@@ -25,7 +25,7 @@ export function ChatComposer() {
     setPending(true);
     setFeedback(undefined);
     try {
-      const response = await authenticatedPost(matchPath + "/chat", { text });
+      const response = await authenticatedPost(`${matchPath}/chat`, { text });
       if (response.status === 201) {
         setDraft("");
         setFeedback({ error: false, text: "Message sent." });

@@ -1,35 +1,87 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { AskMatch } from "./AskMatch";
 import { ChatComposer } from "./ChatComposer";
 import { sessionToken } from "./auth";
 import { PredictionPanel } from "./PredictionPanel";
 import type { MatchState } from "./followDemo";
-import { computeScore, currentInnings, type Ball } from "./match";
+import { matchId, computeScore, currentInnings, type Ball } from "./match";
 
 const labels = {
   replaying: "Replaying", loading: "Loading", error: "Unavailable", connecting: "Connecting",
   live: "Live", disconnected: "Disconnected", reconnecting: "Reconnecting"
 };
 
-function Header({ connection }: Pick<MatchState, "connection">) {
+function Status({ connection }: Pick<MatchState, "connection">) {
+  return <span role="status" className="status" data-state={connection}>
+    <span className="size-1.5 rounded-full bg-current" />{labels[connection]}
+  </span>;
+}
+
+const icons = {
+  Matches: "M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2ZM7 3v4m10-4v4M3 10h18M7 14h3m4 0h3M7 17h3",
+  Live: "M8 12a4 4 0 108 0 4 4 0 10-8 0M6 6a8.5 8.5 0 000 12M18 6a8.5 8.5 0 010 12M3.5 3.5a12 12 0 000 17m17-17a12 12 0 010 17",
+  Predict: "M20 11v1a8 8 0 11-8-8h1M16 12a4 4 0 11-4-4m0 4 6-6m-1 1V4l3-2v3h3l-3 2Z",
+  Chat: "M4 18a9 8 0 111.5 1.5L2 21ZM8 10h8m-8 4h5",
+  Ask: "M22 12a10 10 0 11-20 0 10 10 0 1120 0M9 9a3 3 0 116 0c0 2-3 2-3 5m0 3h.01"
+};
+type View = keyof typeof icons;
+
+function Navigation({ view, select }: { view: View; select: (next: View) => void }) {
   return (
-    <header className="sticky top-0 z-10">
-      <div className="wrap flex items-center justify-between gap-2 py-5 sm:py-7">
-        <div className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
-          <svg width="36" height="32" viewBox="0 0 40 34" fill="none" aria-hidden="true">
-            <path d="M2 10h17L8 14zM0 18h14l-9 4zM5 26h13l-5 3z" fill="#8cafff"/>
-            <circle cx="24" cy="17" r="15" fill="#536aff"/>
-            <path d="M10 22q19 1 20-19M13 26Q32 26 34 6" stroke="white" strokeWidth="2"/>
-            <path d="M11 24Q30 24 32 4" stroke="white" strokeDasharray="2 2"/>
+    <nav aria-label="Match panels" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-rule bg-white pb-[env(safe-area-inset-bottom)] md:static md:ml-8 md:border-none md:pb-0">
+      {(Object.keys(icons) as View[]).map(key => (
+        <button key={key} aria-pressed={view === key} onClick={() => select(key)}
+          className={`flex h-16 flex-1 flex-col items-center justify-center gap-1 border-t-[3px] border-transparent text-xs font-semibold text-muted hover:bg-mint focus-visible:-outline-offset-4 aria-pressed:border-grass aria-pressed:text-pitch md:h-[68px] md:flex-none md:flex-row md:gap-2 md:border-t-0 md:border-b-[3px] md:px-4 md:text-sm ${key === "Matches" || key === "Live" ? "" : "md:hidden"}`}>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d={icons[key]} />
           </svg>
-          <span>Krikbuzz <span className="text-indigo-300">Live</span></span>
-        </div>
-        <span role="status" className="status" data-state={connection}>
-          <span className="size-2 rounded-full bg-current" />{labels[connection]}
-        </span>
+          {key}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function Brand() {
+  return <div className="flex items-center gap-1.5 text-lg font-extrabold tracking-tight sm:text-2xl">
+    <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="22" cy="18" r="16" fill="#00994e"/>
+      <path d="M7 23Q26 22 27 3M12 31Q31 28 35 9" stroke="white" strokeWidth="2" fill="none"/>
+      <path d="M9 27Q29 26 31 6" stroke="white" strokeWidth="2" strokeDasharray="2 2" fill="none"/>
+      <path d="M1 35 14 22l4 4-14 11zm10 3 9-9 2 2-7 7z" fill="#073a29"/>
+    </svg>
+    <span>Krikbuzz<span className="text-pitch"> Live</span></span>
+  </div>;
+}
+
+function matchName(id: string) {
+  return id === "demo" ? "Demo match" : id;
+}
+
+function MatchList({ state, open }: { state: MatchState; open: () => void }) {
+  const { innings, score } = currentInnings(state.balls, state.initialInnings);
+  return (
+    <section aria-labelledby="matches-title" className="mx-auto max-w-2xl px-3 py-4">
+      <h1 id="matches-title" className="mb-4">Matches</h1>
+      <div className="space-y-3">
+        {(state.matches?.length ? state.matches : [matchId]).map(id => id === matchId ? (
+          <button key={id} className="w-full rounded-xl border border-rule bg-white p-5 text-left hover:border-grass" onClick={open}>
+            <span className="flex items-center justify-between font-bold">{matchName(id)}<Status connection={state.connection} /></span>
+            <span className="mt-3 flex items-baseline gap-2 border-t border-rule pt-3 text-sm text-muted">
+              {inningsLabel(innings)}
+              <strong className="ml-auto text-2xl text-ink">{score.runs}/{score.wickets}</strong>
+              {score.overs} overs
+            </span>
+            <span className="mt-3 block text-sm font-semibold text-pitch">Open match centre →</span>
+          </button>
+        ) : (
+          <a key={id} className="block rounded-xl border border-rule bg-white p-5 font-bold hover:border-grass"
+            href={"?match=" + encodeURIComponent(id)}>{matchName(id)} <span className="float-right text-pitch">→</span></a>
+        ))}
       </div>
-    </header>
+    </section>
   );
 }
 
@@ -48,7 +100,7 @@ function outcome(ball: Ball) {
     return { tone: "extra", mark, text: extra + " · " + total };
   }
   const tone = runs === 6 ? "six" : runs === 4 ? "four" : runs ? "run" : "dot";
-  return { tone, mark: runs, text: runs ? total : "Dot ball" };
+  return { tone, mark: runs, text: runs === 4 ? "Four" : runs === 6 ? "Six" : runs ? total : "Dot ball" };
 }
 
 function inningsLabel(innings: number) {
@@ -58,38 +110,52 @@ function inningsLabel(innings: number) {
   return `${innings}${suffix} innings`;
 }
 
-function ScoreCard({ innings, score, over }: ReturnType<typeof currentInnings>) {
-  const remaining = 6 - score.legalBalls % 6;
+function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<typeof currentInnings> }) {
+  const { innings, score } = current;
+  const recent = state.balls.slice(-8);
+  const last = recent.at(-1);
+  const result = last && outcome(last);
   return (
-    <section className="score-card" aria-labelledby="match-title">
-      <div className="score px-5 py-6 sm:px-9 sm:py-8">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 id="match-title" className="text-lg font-semibold sm:text-2xl">Demo match</h1>
-          <span className="border-l border-white/30 pl-3 text-sm text-blue-100 sm:text-base">
-            {inningsLabel(innings)}
-          </span>
+    <section className="panel overflow-hidden" aria-labelledby="match-title">
+      <div className="flex items-center justify-between px-4 pt-4 md:px-6 md:pt-5">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h1 id="match-title">{matchName(matchId)}</h1>
+          <span className="text-sm font-medium text-muted">{inningsLabel(innings)}</span>
         </div>
-        <div aria-live="polite" aria-atomic="true" className="my-3 flex flex-wrap items-baseline gap-x-3 sm:my-4">
-          <strong className="text-[clamp(2.25rem,12vw,4.5rem)] leading-none tracking-tight">
-            {score.runs}/{score.wickets}
-          </strong>
-          <span className="text-sm text-blue-100 sm:text-xl">{score.overs} overs</span>
-        </div>
-        <p className="text-sm text-blue-200 sm:text-base">
-          Run rate <strong className="ml-1 font-semibold text-white">{score.runRate.toFixed(2)}</strong>
-        </p>
+        <Status connection={state.connection} />
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 px-5 py-4 sm:gap-x-6 sm:px-9">
-        <h2 className="w-full text-sm font-medium text-blue-100 min-[30rem]:w-auto sm:text-base">This over</h2>
-        <ul className="flex flex-wrap gap-1.5 sm:gap-2">
-          {over.map(ball => {
-            const { tone, mark, text } = outcome(ball);
-            return <li key={ball.seq} className="badge" data-tone={tone} aria-label={text}>{mark}</li>;
-          })}
-          {Array.from({ length: remaining }, (_, i) =>
-            <li className="badge border border-dashed border-blue-200/35" aria-hidden="true" key={"empty" + i} />
-          )}
-        </ul>
+      <div className="grid items-center gap-4 px-4 py-4 md:grid-cols-[1fr_42%] md:px-6 md:py-5">
+        <div aria-live="polite" aria-atomic="true" className="flex items-center justify-between gap-2 md:justify-start md:gap-10">
+          <strong className="text-[clamp(2.5rem,11vw,3.75rem)] leading-none tracking-tighter">{score.runs}/{score.wickets}</strong>
+          <div className="border-l border-rule pl-4 md:pl-8">
+            <p className="text-xl font-bold md:text-2xl">{score.overs}</p>
+            <p className="text-xs font-medium text-muted">Overs</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold md:text-2xl">{score.runRate.toFixed(2)}</p>
+            <p className="text-xs font-medium text-muted">Run rate</p>
+          </div>
+        </div>
+        <div className="over-strip border-rule max-md:border-t max-md:pt-3 md:border-l md:pl-8">
+          <h2 className="mb-2 text-sm">Last 8 balls</h2>
+          <ol className="grid grid-cols-8 justify-items-center gap-1">
+            {recent.map(ball => {
+              const { tone, mark, text } = outcome(ball);
+              return <li key={ball.seq} className="badge" data-tone={tone} aria-label={inningsLabel(ball.innings) + ", " + text}>{mark}</li>;
+            })}
+            {Array.from({ length: 8 - recent.length }, (_, i) =>
+              <li className="badge text-muted" aria-hidden="true" key={"empty" + i}>–</li>
+            )}
+          </ol>
+        </div>
+      </div>
+      <div aria-label="Latest ball" className="flex min-h-14 flex-wrap items-center gap-x-3 bg-mint px-4 py-2 text-sm md:px-6">
+        <span className="text-xs font-bold tracking-wide text-pitch uppercase">Last ball</span>
+        {last && result ? <>
+          <strong>{last.innings !== innings && inningsLabel(last.innings) + " · "}{last.over}.{last.ballInOver}</strong>
+          <strong data-tone={result.tone}>{result.text}</strong>
+          <span className="text-muted max-md:w-full">{last.bowler} to {last.batter}</span>
+        </> : <span>Waiting for the first ball…</span>}
       </div>
     </section>
   );
@@ -99,19 +165,19 @@ function Delivery({ ball, boundary }: { ball: Ball; boundary: boolean }) {
   const { tone, mark, text } = outcome(ball);
   return (
     <li>
-      {boundary && <h3 className="bg-indigo-400/10 px-4 py-2 text-sm text-indigo-200">{inningsLabel(ball.innings)}</h3>}
-      <div className="flex items-center gap-3 px-3 py-3.5 sm:gap-5 sm:px-6 sm:py-4">
-        <span className="w-7 shrink-0 text-center text-sm font-medium text-slate-300 sm:w-10 sm:text-base">
+      {boundary && <h3 className="bg-mint px-4 py-2 text-sm text-pitch">{inningsLabel(ball.innings)}</h3>}
+      <div className="flex items-center gap-3 px-3 py-2.5 sm:gap-5 sm:px-5 sm:py-3">
+        <span className="w-7 shrink-0 text-center text-sm font-medium text-muted sm:w-10 sm:text-base">
           <span className="sr-only">Innings {ball.innings}, delivery </span>{ball.over}.{ball.ballInOver}
         </span>
         <span className="badge shrink-0" data-tone={tone} aria-hidden="true">{mark}</span>
-        <div className="min-w-0 grow text-sm sm:text-base">
+        <div className="min-w-0 grow text-sm">
           <p className="font-semibold" data-tone={tone}>{text}</p>
-          <p className="mt-0.5 text-xs wrap-anywhere text-slate-400 sm:text-sm">
+          <p className="mt-0.5 text-xs wrap-anywhere text-muted sm:text-sm">
             {ball.bowler} to {ball.batter}
           </p>
         </div>
-        <span className="text-xs text-slate-400 sm:text-sm">#{ball.seq}</span>
+        <span className="text-xs text-muted">#{ball.seq}</span>
       </div>
     </li>
   );
@@ -122,14 +188,30 @@ const pageSize = 30;
 function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: number }) {
   const [newest, setNewest] = useState(true);
   const [limit, setLimit] = useState(pageSize);
-  const visible = newest ? balls.slice(-limit).reverse() : balls.slice(0, limit);
+  const feed = useRef<HTMLElement>(null);
+  const [anchor, setAnchor] = useState<{ end: number; innings: number }>();
+  useEffect(() => {
+    function track() {
+      if (!feed.current || !newest) return;
+      if (feed.current.getBoundingClientRect().top < 0) {
+        setAnchor(previous => previous ?? { end: balls.length, innings });
+      } else {
+        setAnchor(undefined);
+      }
+    }
+    window.addEventListener("scroll", track, { passive: true });
+    return () => window.removeEventListener("scroll", track);
+  }, [balls.length, innings, newest]);
+  const end = anchor?.end ?? balls.length;
+  const unseen = balls.length - end;
+  const visible = newest ? balls.slice(Math.max(0, end - limit), end).reverse() : balls.slice(0, limit);
   return (
-    <section aria-labelledby="feed-title">
-      <div className="mb-2 flex items-center justify-between sm:mb-3">
-        <h2 id="feed-title" className="text-xl font-semibold tracking-tight sm:text-2xl">Ball by ball</h2>
+    <section ref={feed} aria-labelledby="feed-title" className="panel relative">
+      <div className="heading">
+        <h2 id="feed-title">Ball by ball</h2>
         {balls.length > 0 && (
-          <button className="flex min-h-11 items-center gap-1.5 text-sm text-slate-300 hover:text-white"
-            onClick={() => { setNewest(!newest); setLimit(pageSize); }}>
+          <button className="flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-pitch"
+            onClick={() => { setAnchor(undefined); setNewest(!newest); setLimit(pageSize); }}>
             <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none"
               strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M5 13V2L2 5m9-2v11l3-3"/>
@@ -138,17 +220,23 @@ function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: num
           </button>
         )}
       </div>
-      <div className="panel">
-        {balls.length === 0 ? <p className="p-8 text-center text-slate-300">Waiting for the first ball…</p> : (
-          <ol className="divide-y divide-white/8">
+      {unseen > 0 && <div className="sticky top-20 z-[1] flex h-0 justify-center">
+        <button className="action shadow-md" onClick={() => {
+          setAnchor(undefined);
+          feed.current?.scrollIntoView?.({ block: "start" });
+        }}>↑ {unseen} new ball{unseen === 1 ? "" : "s"}</button>
+      </div>}
+      <div>
+        {balls.length === 0 ? <p className="p-8 text-center text-muted">Waiting for the first ball…</p> : (
+          <ol className="divide-y divide-rule">
             {visible.map((ball, i) => (
-              <Delivery key={ball.seq} ball={ball} boundary={ball.innings !== (visible[i - 1]?.innings ?? innings)} />
+              <Delivery key={ball.seq} ball={ball} boundary={ball.innings !== (visible[i - 1]?.innings ?? anchor?.innings ?? innings)} />
             ))}
           </ol>
         )}
-        {balls.length > limit && (
+        {end > limit && (
           <button onClick={() => setLimit(limit + pageSize)}
-            className="w-full border-t border-white/10 p-4 text-sm font-medium text-indigo-300 hover:text-white">
+            className="w-full border-t border-rule p-4 text-sm font-medium text-pitch hover:text-pitch">
             Show {newest ? "earlier" : "later"} balls
           </button>
         )}
@@ -159,31 +247,31 @@ function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: num
 
 function Leaderboard({ leaderboard }: Pick<MatchState, "leaderboard">) {
   return (
-    <section aria-labelledby="leaderboard-title">
-      <h2 id="leaderboard-title" className="mb-3 text-xl font-semibold tracking-tight">Leaderboard</h2>
-      <div className="panel text-sm">
+    <section className="panel" aria-labelledby="leaderboard-title">
+      <h2 id="leaderboard-title" className="heading">Leaderboard</h2>
+      <div className="text-sm">
         {leaderboard === "loading" ? (
-          <p role="status" className="p-5 text-slate-300">Loading leaderboard…</p>
+          <p role="status" className="p-5 text-muted">Loading leaderboard…</p>
         ) : leaderboard === "error" ? (
-          <p role="alert" className="p-5 text-rose-300">Couldn’t load the leaderboard.</p>
+          <p role="alert" className="p-5 text-danger">Couldn’t load the leaderboard.</p>
         ) : leaderboard.length === 0 ? (
-          <p className="p-5 text-slate-300">No scored predictions yet.</p>
+          <p className="p-5 text-muted">No scored predictions yet.</p>
         ) : (
           <div className="max-h-80 overflow-y-auto">
             <table className="w-full table-fixed text-left">
-              <thead className="sticky top-0 bg-[#191c25] text-xs text-slate-400">
+              <thead className="sticky top-0 bg-mint text-xs text-muted">
                 <tr>
                   <th className="w-16 py-3 pl-4 font-medium">Rank</th>
                   <th className="font-medium">Fan</th>
                   <th className="w-20 pr-4 text-right font-medium">Points</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/8">
+              <tbody className="divide-y divide-rule">
                 {leaderboard.map(({ userId, name, points }, index) => (
                   <tr key={userId}>
-                    <td className="py-3 pl-4 text-slate-400">{index + 1}</td>
+                    <td className="py-3 pl-4 text-muted">{index + 1}</td>
                     <th scope="row" className="wrap-anywhere font-medium">{name}</th>
-                    <td className="pr-4 text-right font-semibold text-indigo-200">{points}</td>
+                    <td className="pr-4 text-right font-semibold text-pitch">{points}</td>
                   </tr>
                 ))}
               </tbody>
@@ -199,27 +287,27 @@ const chatTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "
 
 function LiveChat({ chat, signedIn }: Pick<MatchState, "chat"> & { signedIn: boolean }) {
   return (
-    <section aria-labelledby="chat-title">
-      <h2 id="chat-title" className="mb-3 text-xl font-semibold tracking-tight">Live chat</h2>
-      <div className="panel text-sm">
+    <section className="panel" aria-labelledby="chat-title">
+      <h2 id="chat-title" className="heading">Live chat</h2>
+      <div className="text-sm">
         {signedIn ? <ChatComposer /> : (
-          <p className="border-b border-white/10 px-4 py-3 font-medium text-indigo-200">Log in to send messages.</p>
+          <p className="border-b border-rule px-4 py-3 font-medium text-pitch">Log in to send messages.</p>
         )}
         {chat.length === 0 ? (
-          <p className="p-5 leading-relaxed text-slate-300">
+          <p className="p-5 leading-relaxed text-muted">
             Only messages received while connected appear here. Chat history is not replayed.
           </p>
         ) : (
-          <ol className="max-h-96 divide-y divide-white/8 overflow-y-auto" aria-label="Newest messages first">
+          <ol className="max-h-96 divide-y divide-rule overflow-y-auto" aria-label="Newest messages first">
             {chat.slice().reverse().map(({ id, name, text, createdAt }) => (
               <li key={id} className="px-4 py-3">
                 <div className="flex items-baseline justify-between gap-3">
-                  <strong className="wrap-anywhere font-semibold text-indigo-200">{name}</strong>
-                  <time dateTime={createdAt} className="shrink-0 text-xs text-slate-400">
+                  <strong className="wrap-anywhere font-semibold text-pitch">{name}</strong>
+                  <time dateTime={createdAt} className="shrink-0 text-xs text-muted">
                     {chatTime.format(new Date(createdAt))}
                   </time>
                 </div>
-                <p className="mt-1 wrap-anywhere whitespace-pre-wrap text-slate-100">{text}</p>
+                <p className="mt-1 wrap-anywhere whitespace-pre-wrap text-ink">{text}</p>
               </li>
             ))}
           </ol>
@@ -229,62 +317,59 @@ function LiveChat({ chat, signedIn }: Pick<MatchState, "chat"> & { signedIn: boo
   );
 }
 
-const panels = ["Ball by ball", "Leaderboard", "Live chat", "Ask"] as const;
-
-function MatchPanels({ state, innings, signedIn }: { state: MatchState; innings: number; signedIn: boolean }) {
-  const [active, setActive] = useState<typeof panels[number]>("Ball by ball");
-  const visibility = (panel: typeof active) => active === panel ? "min-w-0" : "hidden min-w-0 md:block";
-  return (
-    <div className="mt-5 sm:mt-7">
-      <div role="group" aria-label="Match panels" className="mb-4 grid grid-cols-[1fr_1.25fr_1fr_0.75fr] gap-1 rounded-xl bg-white/5 p-1 md:hidden">
-        {panels.map(panel => (
-          <button key={panel} aria-pressed={active === panel} onClick={() => setActive(panel)}
-            className="min-h-11 rounded-lg text-xs font-semibold text-slate-300 aria-pressed:bg-indigo-600 aria-pressed:text-white sm:text-sm">
-            {panel}
-          </button>
-        ))}
-      </div>
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,42%)]">
-        <div className={visibility("Ball by ball")}>
-          <BallFeed balls={state.balls} innings={innings} />
-        </div>
-        <div className="space-y-6">
-          <div className={visibility("Leaderboard")}><Leaderboard leaderboard={state.leaderboard} /></div>
-          <div className={visibility("Live chat")}><LiveChat chat={state.chat} signedIn={signedIn} /></div>
-          <div className={visibility("Ask")}><AskMatch /></div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function MatchCentre({ state, retry }: { state: MatchState; retry: () => void }) {
   const [user, setUser] = useState<string | null>(() => sessionToken() ? "" : null);
+  const [view, setView] = useState<View>("Live");
   const { connection } = state;
   const current = currentInnings(state.balls, state.initialInnings);
+  const visibility = (panel: View) => view === panel ? "min-w-0" : "hidden min-w-0 md:block";
+  function select(next: View) {
+    setView(next);
+    document.documentElement.scrollTop = 0;
+  }
+
   return (
     <>
-      <Header connection={connection} />
-      <main className="wrap pb-12">
-        <Account user={user} setUser={setUser} />
+      <header className="sticky top-0 z-10 border-b border-rule bg-white">
+        <div className="wrap flex min-h-14 items-center gap-1">
+          <Brand />
+          <Navigation view={view} select={select} />
+          <div className="ml-auto min-w-0"><Account user={user} setUser={setUser} /></div>
+        </div>
+      </header>
+      <main className="wrap md:py-6">
         {connection === "loading" ? <p className="panel py-16 text-center">Loading match…</p>
           : connection === "error" ? (
             <section className="panel px-4 py-12 text-center" role="alert">
-              <h1 className="text-xl font-semibold">Couldn’t load the demo match</h1>
-              <button onClick={retry} className="mt-5 rounded-full bg-indigo-600 px-6 py-3 font-semibold hover:bg-indigo-500">
-                Try again
-              </button>
+              <h1>Couldn’t load the match</h1>
+              <button onClick={retry} className="action mt-5">Try again</button>
+              {matchId !== "demo" && <a className="quiet" href="/">Demo match</a>}
             </section>
           ) : (
             <>
-              {(connection === "disconnected" || connection === "reconnecting") && (
-                <p className="mb-4 rounded-xl bg-amber-300/10 p-3 text-center text-sm text-amber-200">
-                  Live updates paused. Retrying automatically…
-                </p>
-              )}
-              <ScoreCard {...current} />
-              <PredictionPanel current={current} signedIn={user !== null} live={connection === "live"} />
-              <MatchPanels state={state} innings={current.innings} signedIn={user !== null} />
+              {view === "Matches" && <MatchList state={state} open={() => select("Live")} />}
+              <div hidden={view === "Matches"}>
+                <ScoreCard current={current} state={state} />
+                {connection !== "live" && (
+                  <p className="bg-amber-50 p-2 text-center text-sm text-warning">
+                    {connection === "replaying" ? "Catching up on missed balls…" :
+                      connection === "connecting" ? "Connecting to the live feed…" : "Live updates paused. Retrying automatically…"}
+                  </p>
+                )}
+                <div className="mt-2 grid items-start gap-2 md:mt-5 md:grid-cols-[minmax(0,1fr)_minmax(320px,36%)] md:gap-5">
+                  <div className={visibility("Live")}>
+                    <BallFeed balls={state.balls} innings={current.innings} />
+                  </div>
+                  <div className="space-y-2 md:space-y-4">
+                    <div className={visibility("Predict") + " space-y-2 md:space-y-4"}>
+                      <PredictionPanel current={current} signedIn={user !== null} live={connection === "live"} />
+                      <Leaderboard leaderboard={state.leaderboard} />
+                    </div>
+                    <div className={visibility("Chat")}><LiveChat chat={state.chat} signedIn={user !== null} /></div>
+                    <div className={visibility("Ask")}><AskMatch /></div>
+                  </div>
+                </div>
+              </div>
             </>
           )}
       </main>

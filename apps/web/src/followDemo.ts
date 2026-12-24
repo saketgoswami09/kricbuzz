@@ -109,8 +109,9 @@ export function followDemo(publish: (state: MatchState) => void) {
         return;
       }
       if (frame?.type === "chat") {
-        if (!isChatMessage(frame.message)) return;
-        chat = [...chat.slice(-99), frame.message];
+        const { message } = frame;
+        if (!isChatMessage(message) || chat.some(item => item.id === message.id)) return;
+        chat = [...chat.slice(-99), message];
         update();
         return;
       }

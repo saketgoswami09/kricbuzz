@@ -29,6 +29,16 @@ Verified with PostgreSQL, Vitest and Supertest, the full workspace test suite
 and both workspace typechecks. The README admin SQL was exercised in a
 rolled-back transaction.
 
+## Client authentication
+
+- [x] Sign up, log in and log out from the match centre. Keep the match visible to guests.
+- [x] Show the signed-in name, pending requests, validation errors and API failures.
+- [x] Store only the Bearer token in session storage and restore signed-in status after reload.
+- [x] Send Bearer credentials on protected HTTP requests only. Clear the session on logout or a 401 for the current token and prompt the user to log in again after expiry.
+
+Verified with Vitest and jsdom, including cancellation, failed login and retry,
+public match requests, WebSocket subscription and a late 401 from a previous session.
+
 ## Redis live ball delivery
 
 - [x] Publish simulator and admin notifications after commit and subscribe once per server.
@@ -49,6 +59,16 @@ and Redis. The full Vitest suite and both workspace typechecks passed.
 
 Verified with PostgreSQL, Vitest and Supertest, including concurrent submissions
 and a first delivery committing while a submission waits for the match lock.
+
+## Client predictions
+
+- [x] Prompt guests to log in and let signed-in fans select a run bucket for the first unstarted over.
+- [x] Skip overs started by a wide or no-ball, reset the target at innings changes and stop offering predictions once the final over starts.
+- [x] Submit the zero-based over, innings and bucket with Bearer authentication. Block repeat attempts while pending and after a save or conflict.
+- [x] Show validation, duplicate, locked-over and expired-session responses. Leave the choice unknown after a reload or duplicate response.
+
+Verified with Vitest and jsdom, including all three buckets, reconnects,
+logout, failed requests and a response arriving after the target changes.
 
 ## Continuous demo innings
 
@@ -76,3 +96,13 @@ Verified with Vitest and Supertest against PostgreSQL and Redis using a test
 moderation service. Two independent app instances shared the limit, including
 under concurrent submissions. WebSocket tests verified delivery on both servers,
 match isolation, and ball replay for a later connection without earlier chat.
+
+## Client chat
+
+- [x] Prompt guests to log in and let signed-in fans send trimmed messages with a Bearer token.
+- [x] Count remaining Unicode code points and enforce the 1–500 limit before sending.
+- [x] Clear the draft on success, retain it on moderation, rate-limit and availability failures, and return to the guest prompt on session expiry.
+- [x] Render live chat from WebSocket events only and ignore duplicate IDs in the retained messages.
+
+Verified with Vitest and jsdom, including an event arriving before the empty
+201 response, separate messages with identical text, and reconnects without chat replay.

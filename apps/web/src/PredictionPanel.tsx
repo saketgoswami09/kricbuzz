@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from "react";
+import type { predictions } from "../../server/src/schema";
+import { authenticatedPost } from "./auth";
+import type { currentInnings } from "./match";
+
+type Bucket = typeof predictions.$inferSelect.bucket;
+const buckets: Bucket[] = ["0-5", "6-10", "11+"];
+type Target = { innings: number; over: number };
+type Feedback = { target: string; status: "pending" | "saved" | "locked" | "error"; message: string };
+
+async function predict(target: Target, bucket: Bucket): Promise<Pick<Feedback, "status" | "message">> {
+  const response = await authenticatedPost("/api/matches/demo/predictions", { ...target, bucket });
+  if (response.status === 201) return { status: "saved", message: `Prediction saved · ${bucket} runs` };
+  const { error } = await response.json();
+  const message = typeof error === "string" && error ? error : "Could not confirm your prediction. Please try again.";
+  if (response.status === 409) return { status: "locked", message };
+  return { status: "error", message };
+}
+
+function Choices({ live, pending, onSubmit, onChoose }: {
+  live: boolean;
+  pending: boolean;
+  onSubmit: (bucket: Bucket) => void;
+  onChoose: () => void;
+}) {
+  const [bucket, setBucket] = useState<Bucket>();
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (live && !pending && bucket) onSubmit(bucket);
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-3 flex flex-col gap-3 sm:flex-row">
+      <fieldset disabled={pending || !live} className="grid min-w-0 grow grid-cols-3 gap-2">
+        <legend className="sr-only">Total runs including extras</legend>
+        {buckets.map(value => (
+          <label key={value} className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg
+            border border-slate-500 font-semibold text-slate-100 transition-colors hover:bg-white/10
+            has-checked:border-indigo-300 has-checked:bg-indigo-400/20 has-disabled:cursor-not-allowed
+            has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-2
+            has-focus-visible:outline-indigo-200 motion-reduce:transition-none">
+            <input type="radio" name="bucket" value={value} checked={bucket === value} className="size-4 accent-indigo-400"
+              onChange={() => { setBucket(value); onChoose(); }} />
+            {value}
+          </label>
+        ))}
+      </fieldset>
+      <button type="submit" disabled={!bucket || pending || !live}
+        className="min-h-11 rounded-lg bg-indigo-600 px-6 font-semibold hover:bg-indigo-500
+          disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-300">
+        {pending ? "Submitting…" : "Submit prediction"}
+      </button>
+    </form>
+  );
+}
+
+function FanPrediction({ target, live }: { target: Target; live: boolean }) {
+  const [feedback, setFeedback] = useState<Feedback>();
+  const label = `Innings ${target.innings} · Over ${target.over + 1}`;
+  const pending = feedback?.status === "pending";
+  const finalOverStarted = target.over >= 20;
+  const closed = feedback?.target === label && (feedback.status === "saved" || feedback.status === "locked");
+
+  async function submit(bucket: Bucket) {
+    setFeedback({ target: label, status: "pending", message: "Submitting prediction…" });
+    try {
+      const result = await predict(target, bucket);
+      setFeedback({ target: label, ...result });
+    } catch {
+      setFeedback({ target: label, status: "error", message: "Could not confirm your prediction. Please try again." });
+    }
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="prediction-title" className="font-semibold">Predict total runs</h2>
+        {!finalOverStarted && <span aria-live="polite" className="text-sm text-indigo-200">{label}</span>}
+      </div>
+      {finalOverStarted ? (
+        <p className="mt-2 text-slate-300">Wait for the next innings to predict again.</p>
+      ) : (
+        <>
+          {!closed && <Choices key={label} live={live} pending={pending} onSubmit={submit}
+            onChoose={() => setFeedback(undefined)} />}
+          {!live && !closed && <p className="mt-2 text-sm text-amber-200">Waiting for live updates to resume.</p>}
+        </>
+      )}
+      {feedback && (!pending || feedback.target !== label) && (
+        <p role={feedback.status === "error" || feedback.status === "locked" ? "alert" : "status"}
+          className={feedback.status === "saved" ? "mt-2 text-emerald-300" : "mt-2 text-amber-200"}>
+          {feedback.target !== label && feedback.target + " · "}{feedback.message}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function PredictionPanel({ current, signedIn, live }: {
+  current: ReturnType<typeof currentInnings>;
+  signedIn: boolean;
+  live: boolean;
+}) {
+  // A wide or no-ball starts the over even when the legal count is still zero.
+  const over = Math.floor(current.score.legalBalls / 6) + Number(current.over.length > 0);
+  return (
+    <section aria-labelledby="prediction-title" className="panel mt-4 px-4 py-4 sm:px-6">
+      {signedIn ? <FanPrediction target={{ innings: current.innings, over }} live={live} /> : (
+        <h2 id="prediction-title" className="text-sm text-slate-300">Log in to predict runs for the next over.</h2>
+      )}
+    </section>
+  );
+}

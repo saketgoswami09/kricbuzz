@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { Account } from "./Account";
+import { ChatComposer } from "./ChatComposer";
+import { sessionToken } from "./auth";
+import { PredictionPanel } from "./PredictionPanel";
 import type { MatchState } from "./followDemo";
 import { computeScore, currentInnings, type Ball } from "./match";
 
@@ -192,11 +196,14 @@ function Leaderboard({ leaderboard }: Pick<MatchState, "leaderboard">) {
 
 const chatTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-function LiveChat({ chat }: Pick<MatchState, "chat">) {
+function LiveChat({ chat, signedIn }: Pick<MatchState, "chat"> & { signedIn: boolean }) {
   return (
     <section aria-labelledby="chat-title">
       <h2 id="chat-title" className="mb-3 text-xl font-semibold tracking-tight">Live chat</h2>
       <div className="panel text-sm">
+        {signedIn ? <ChatComposer /> : (
+          <p className="border-b border-white/10 px-4 py-3 font-medium text-indigo-200">Log in to send messages.</p>
+        )}
         {chat.length === 0 ? (
           <p className="p-5 leading-relaxed text-slate-300">
             Only messages received while connected appear here. Chat history is not replayed.
@@ -223,7 +230,7 @@ function LiveChat({ chat }: Pick<MatchState, "chat">) {
 
 const panels = ["Ball by ball", "Leaderboard", "Live chat"] as const;
 
-function MatchPanels({ state, innings }: { state: MatchState; innings: number }) {
+function MatchPanels({ state, innings, signedIn }: { state: MatchState; innings: number; signedIn: boolean }) {
   const [active, setActive] = useState<typeof panels[number]>("Ball by ball");
   const visibility = (panel: typeof active) => active === panel ? "min-w-0" : "hidden min-w-0 md:block";
   return (
@@ -242,7 +249,7 @@ function MatchPanels({ state, innings }: { state: MatchState; innings: number })
         </div>
         <div className="space-y-6">
           <div className={visibility("Leaderboard")}><Leaderboard leaderboard={state.leaderboard} /></div>
-          <div className={visibility("Live chat")}><LiveChat chat={state.chat} /></div>
+          <div className={visibility("Live chat")}><LiveChat chat={state.chat} signedIn={signedIn} /></div>
         </div>
       </div>
     </div>
@@ -250,12 +257,14 @@ function MatchPanels({ state, innings }: { state: MatchState; innings: number })
 }
 
 export function MatchCentre({ state, retry }: { state: MatchState; retry: () => void }) {
+  const [user, setUser] = useState<string | null>(() => sessionToken() ? "" : null);
   const { connection } = state;
   const current = currentInnings(state.balls, state.initialInnings);
   return (
     <>
       <Header connection={connection} />
       <main className="wrap pb-12">
+        <Account user={user} setUser={setUser} />
         {connection === "loading" ? <p className="panel py-16 text-center">Loading match…</p>
           : connection === "error" ? (
             <section className="panel px-4 py-12 text-center" role="alert">
@@ -272,7 +281,8 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                 </p>
               )}
               <ScoreCard {...current} />
-              <MatchPanels state={state} innings={current.innings} />
+              <PredictionPanel current={current} signedIn={user !== null} live={connection === "live"} />
+              <MatchPanels state={state} innings={current.innings} signedIn={user !== null} />
             </>
           )}
       </main>

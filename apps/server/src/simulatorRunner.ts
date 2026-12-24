@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
+import { setTimeout as delay } from "node:timers/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
@@ -81,17 +82,19 @@ export function createSimulatorRunner(pool: Pool, options: {
 }
 
 export async function runSimulator(
-  pool: Pool, signal: AbortSignal, publish: PublishBall, comment: PublishCommentary
+  pool: Pool, signal: AbortSignal, publish: PublishBall, comment: PublishCommentary, matchId = "demo"
 ): Promise<void> {
-  const runner = createSimulatorRunner(pool, { publish, comment });
-  let nextDue = Date.now();
-  while (!signal?.aborted) {
+  const runner = createSimulatorRunner(pool, { publish, comment, matchId });
+  let nextDue = performance.now();
+  while (!signal.aborted) {
     await runner.tick();
-    nextDue += 3000;
-    const waitMs = Math.max(0, nextDue - Date.now());
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, waitMs);
-      signal?.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
-    });
+    if (signal.aborted) break;
+    // Leave room for timer jitter and changes in transaction latency.
+    nextDue += 2750;
+    try {
+      await delay(Math.max(0, nextDue - performance.now()), undefined, { signal });
+    } catch (error) {
+      if (!signal.aborted) throw error;
+    }
   }
 }

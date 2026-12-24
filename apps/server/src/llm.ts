@@ -1,4 +1,4 @@
-import Groq from "groq-sdk";
+import OpenAI from "openai";
 
 export interface LlmClient {
   commentary(lines: readonly string[]): Promise<{ text: string }>;
@@ -25,11 +25,11 @@ const commentaryInstructions = [
   'Return only a JSON object with the key "text" and the exact selected line as its value.'
 ].join(" ");
 
-class GroqClient implements LlmClient {
-  private readonly sdk: Groq;
+class OpenAIClient implements LlmClient {
+  private readonly sdk: OpenAI;
 
-  constructor(apiKey: string, private readonly model: string) {
-    this.sdk = new Groq({ apiKey, timeout: 3000, maxRetries: 0 });
+  constructor(apiKey: string, private readonly model: string, baseURL: string) {
+    this.sdk = new OpenAI({ apiKey, baseURL, timeout: 3000, maxRetries: 0 });
   }
 
   private async request(instructions: string, data: object) {
@@ -42,7 +42,9 @@ class GroqClient implements LlmClient {
         { role: "user", content: JSON.stringify(data) }
       ]
     });
-    const result: unknown = JSON.parse(response.choices[0]?.message.content ?? "");
+    const content = response.choices?.[0]?.message?.content;
+    if (typeof content !== "string") throw new Error("Invalid model response");
+    const result: unknown = JSON.parse(content);
     if (!result || typeof result !== "object" || Object.keys(result).length !== 1) {
       throw new Error("Invalid model response");
     }
@@ -52,8 +54,8 @@ class GroqClient implements LlmClient {
   private async complete(instructions: string, data: object) {
     // Bound the retry even when the provider sends a long Retry-After header.
     return this.request(instructions, data).catch(error => {
-      if (error instanceof Groq.APIConnectionError || error instanceof Groq.RateLimitError ||
-          error instanceof Groq.InternalServerError || error?.status === 408) {
+      if (error instanceof OpenAI.APIConnectionError || error instanceof OpenAI.RateLimitError ||
+          error instanceof OpenAI.InternalServerError || error?.status === 408) {
         return this.request(instructions, data);
       }
       throw error;
@@ -93,5 +95,6 @@ export function createLlmClient(env: NodeJS.ProcessEnv): LlmClient | undefined {
     console.warn("Missing or unsupported LLM configuration. Using local moderation, answers and commentary.");
     return;
   }
-  return new GroqClient(key, model);
+  const baseURL = env.LLM_BASE_URL?.trim() || "https://api.groq.com/openai/v1";
+  return new OpenAIClient(key, model, baseURL);
 }

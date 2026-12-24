@@ -1,13 +1,22 @@
 {
   "name": "krikbuzz-live",
   "private": true,
-  "workspaces": ["apps/server", "apps/web"],
+  "workspaces": [
+    "apps/server",
+    "apps/web"
+  ],
   "scripts": {
     "dev": "npm run dev --workspace @krikbuzz/web",
     "dev:server": "npm run dev --workspace @krikbuzz/server",
     "test": "npm run test --workspaces --if-present",
+    "test:delivery": "npm run test:delivery --workspace @krikbuzz/server",
+    "test:delivery:distributed": "npm run test:delivery --workspace @krikbuzz/server -- --distributed",
+    "test:soak": "npm run test:delivery --workspace @krikbuzz/server -- --soak",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "simulate": "npm run simulate --workspace @krikbuzz/server",
     "db:reset-demo": "npm run db:reset-demo --workspace @krikbuzz/server"
+  },
+  "dependencies": {
+    "openai": "^7.82.1"
   }
 }

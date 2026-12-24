@@ -5,7 +5,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { balls, matches } from "../src/schema.js";
 import { createInitialState, createSeededRng, generateBall } from "../src/simulator.js";
-import { createSimulatorRunner } from "../src/simulatorRunner.js";
+import { createSimulatorRunner, runSimulator } from "../src/simulatorRunner.js";
 import { createApp } from "../src/app.js";
 import request from "supertest";
 
@@ -17,6 +17,33 @@ const db = drizzle(pool);
 afterAll(async () => pool.end());
 
 describe("simulator runner", () => {
+  it("keeps consecutive commits within three seconds when a later transaction takes longer", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+    const controller = new AbortController();
+    const commits: number[] = [];
+    // Delay the third transaction before it reaches PostgreSQL.
+    const connect = pool.connect.bind(pool);
+    const acquire = vi.spyOn(pool, "connect").mockImplementation((async () => {
+      if (commits.length === 2) await new Promise(resolve => setTimeout(resolve, 60));
+      return connect();
+    }) as typeof pool.connect);
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      await runSimulator(pool, controller.signal, async event => {
+        expect(event.matchId).toBe(matchId);
+        commits.push(performance.now());
+        if (commits.length === 3) controller.abort();
+      }, async () => {}, matchId);
+      expect(commits).toHaveLength(3);
+      expect(commits[2] - commits[1]).toBeLessThanOrEqual(3000);
+    } finally {
+      acquire.mockRestore();
+      clearTimeout(timeout);
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  }, 12000);
   it("recovers legacy cycles and resumes the active innings without losing deliveries", async () => {
     const matchId = `sim-${randomUUID()}`;
     const seed = 42;

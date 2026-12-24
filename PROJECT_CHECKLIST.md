@@ -48,6 +48,37 @@ public match requests, WebSocket subscription and a late 401 from a previous ses
 Verified with two local HTTP servers, native WebSocket clients, PostgreSQL
 and Redis. The full Vitest suite and both workspace typechecks passed.
 
+### Local WebSocket delivery
+
+- [x] All connected clients received each ball within 1,000 ms in two local runs of `npm run test:delivery`.
+
+Each run used one loopback server, 50 native WebSocket clients, PostgreSQL
+16.16 and Redis 7.4.12. Of eight simulator ticks per run, six had 50 clients
+connected and two had 49. One client reconnected with `since=4`, replayed
+5 and 6, then received 7 and 8 live. All 50 clients received sequences 1–8
+with zero gaps, duplicates or out-of-order balls in each run.
+
+| Run | Live receipts | Commit acknowledgment to receipt p95 | Live max | Tick start to live receipt max | Reconnect to both replays |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 398 | 14.39 ms | 15.13 ms | 89.61 ms | 3.23 ms |
+| 2 | 398 | 5.89 ms | 6.15 ms | 39.51 ms | 3.58 ms |
+
+### Two-server WebSocket delivery
+
+- [x] All 996 live receipts across two runs of `npm run test:delivery:distributed` arrived within 1,000 ms of PostgreSQL commit acknowledgment.
+
+Two local Node.js 26.13.1 server processes shared PostgreSQL 16.16 and Redis
+7.4.12. One simulator wrote ten balls per isolated match on a three-second
+schedule. Each run had 25 clients per server for balls 1–6, then 24 on A and
+25 on B for 7–8. One client resumed on B with `since=6`, replayed 7–8 and
+received 9–10 live, bringing B to 26 clients. All 50 received sequences 1–10
+exactly once in order in both runs.
+
+| Run | A port | B port | A live p95 / max (246 receipts) | B live p95 / max (252 receipts) | Combined live p95 / max | Reconnect to both replays |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 59596 | 59593 | 4.65 / 4.90 ms | 4.57 / 4.85 ms | 4.60 / 4.90 ms | 4.15 ms |
+| 2 | 53423 | 53420 | 14.51 / 16.01 ms | 13.73 / 15.68 ms | 14.26 / 16.01 ms | 3.57 ms |
+
 ## M4 predictions and leaderboard backend
 
 - [x] Validate fan sessions, innings, zero-indexed overs and the three run buckets.

@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { afterEach, expect, it, vi } from "vitest";
 import { createLlmClient } from "../src/llm.js";
 
-const config = { LLM_PROVIDER: "groq", LLM_API_KEY: "test-key", LLM_MODEL: "llama-3.3-70b-versatile" };
+const config = { LLM_PROVIDER: "groq", LLM_API_KEY: "test-key", LLM_MODEL: "openai/gpt-oss-20b" };
 
 function completion(content: string) {
   return Response.json({ choices: [{ message: { content } }] });
@@ -16,9 +18,53 @@ afterEach(() => {
 it("warns without exposing credentials when configuration is incomplete", () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   expect(createLlmClient({ ...config, LLM_API_KEY: " " })).toBeUndefined();
+  expect(createLlmClient({ ...config, LLM_MODEL: " " })).toBeUndefined();
   expect(createLlmClient({ ...config, LLM_PROVIDER: "unknown" })).toBeUndefined();
-  expect(warn).toHaveBeenCalledTimes(2);
+  expect(warn).toHaveBeenCalledTimes(3);
   expect(JSON.stringify(warn.mock.calls)).not.toContain(config.LLM_API_KEY);
+});
+
+it.each([
+  [undefined, "https://api.groq.com/openai/v1"],
+  [" https://proxy.example/v1/ ", "https://proxy.example/v1"]
+])("uses the OpenAI client with LLM_BASE_URL=%s", async (override, baseURL) => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => completion('{"text":"No run."}'));
+  vi.stubGlobal("fetch", fetch);
+  await createLlmClient({ ...config, LLM_BASE_URL: override })!.commentary(["No run."]);
+  const [url, init] = fetch.mock.calls[0];
+  expect(String(url)).toBe(`${baseURL}/chat/completions`);
+  const headers = new Headers(init?.headers);
+  expect(headers.get("authorization")).toBe("Bearer test-key");
+  expect(headers.get("user-agent")).toMatch(/OpenAI/i);
+});
+
+it("uses the example model for JSON commentary and respects a model override", async () => {
+  const example = parseEnv(readFileSync(new URL("../../../.env.example", import.meta.url), "utf8"));
+  expect(example.LLM_PROVIDER).toBe(config.LLM_PROVIDER);
+  expect(example.LLM_MODEL).toBe(config.LLM_MODEL);
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => completion('{"text":"No run."}'));
+  vi.stubGlobal("fetch", fetch);
+  for (const model of [config.LLM_MODEL, "other/test-model"]) {
+    const client = createLlmClient({ ...config, LLM_MODEL: ` ${model} ` })!;
+    await client.commentary(["No run."]);
+    expect(JSON.parse(String(fetch.mock.lastCall?.[1]?.body))).toMatchObject({
+      model, response_format: { type: "json_object" }
+    });
+  }
+});
+
+it("rejects non-string provider content even if coercion would yield a verified JSON answer", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  vi.stubGlobal("fetch", fetch);
+  const client = createLlmClient(config)!;
+  for (const reply of [
+    { choices: [{ message: { content: ['{"answer":"5 runs."}'] } }] },
+    { choices: [] }, { choices: [{ message: null }] }
+  ]) {
+    fetch.mockResolvedValueOnce(Response.json(reply));
+    await expect(client.answerQuestion("Runs?", ["5 runs."])).rejects.toThrow("Invalid model response");
+  }
+  expect(fetch).toHaveBeenCalledTimes(3);
 });
 
 it("requests JSON mode with the configured model and keeps chat in a separate data field", async () => {

@@ -13,6 +13,8 @@ Use npm from the repository root:
 
 - `npm ci` — install the locked dependencies.
 - `npm test` — run both workspaces' tests.
+- `npm run test:delivery` — measure live delivery and replay with 50 local WebSocket clients.
+- `npm run test:delivery:distributed` — split 50 clients across two local server processes and reconnect across servers.
 - `npm run typecheck` — typecheck both workspaces.
 - `npm run dev` — start the web development server.
 - `npm run dev:server` — start the backend and restart it on source changes.
@@ -133,9 +135,17 @@ environment for `npm run dev:server` and `npm run simulate`. Process variables t
 precedence. Use `.env.example` as a reference and keep the key out of Git
 and client code. Restart both processes after changing `.env`.
 
-- `LLM_PROVIDER=groq` selects the shared Groq adapter for chat, match questions and commentary.
+- `LLM_PROVIDER=groq` uses the OpenAI SDK with Groq for chat, match questions and commentary.
+- `LLM_BASE_URL` optionally overrides the default `https://api.groq.com/openai/v1`.
+  The SDK appends `/chat/completions` to this URL.
 - `LLM_API_KEY` holds your private Groq API key.
-- `LLM_MODEL` selects a model available to your Groq account that supports JSON mode.
+- `LLM_MODEL=openai/gpt-oss-20b` selects a Groq model that supports the adapter's
+  [JSON Object Mode](https://console.groq.com/docs/model/openai/gpt-oss-20b).
+
+If Groq returns a model 404, check the IDs available to your account with
+the OpenAI client's `models.list()`. Set `LLM_MODEL` to an available chat model
+that supports `response_format: { type: "json_object" }`. Check for a process
+override before restarting the server and simulator. Keep `LLM_API_KEY` private.
 
 The server checks a local list of abusive words first. A match always
 returns 422. For other messages, Groq receives the chat as JSON data and
@@ -269,6 +279,60 @@ a missed final notification without waiting for another ball. Only fans
 behind the database need a catch-up read. A socket with buffered writes
 resumes on a later check after draining. PostgreSQL availability, query
 latency and network backpressure affect delivery time.
+
+### Local WebSocket delivery test
+
+Run these commands from the repository root with Node.js, npm and Docker
+Compose installed. Use the default Compose database for migrations (leave
+`KRIKBUZZ_DATABASE_URL` unset). The test connects only to the Compose
+loopback ports 54321 and 63791 and ignores URL overrides.
+
+```sh
+npm ci
+docker compose up -d --wait postgres redis
+npm run db:migrate --workspace @krikbuzz/server
+npm run test:delivery
+```
+
+The command starts one temporary HTTP server with the normal WebSocket hub
+and Redis recovery checks. It creates a unique match and ball channel, runs
+eight simulator ticks on a three-second schedule with local commentary,
+and removes only its own match and balls. No separate simulator or API key
+is needed. The writer, server and 50 native `ws` clients share one Node
+process and monotonic clock. One client disconnects after ball 4 and
+reconnects with `since=4` after ball 6. Expect 398 live receipts and two
+replays, then a complete ordered stream of eight balls per client.
+
+Live latency starts at the simulator's first callback after PostgreSQL
+acknowledges COMMIT, before Redis publication, and ends on entry to each
+client's message handler. The report gives nearest-rank p95 and maximum
+across live receipts. `maxTickToReceiveMs` includes the entire transaction
+and bounds the time from the database commit itself. Replay timing starts
+when the client initiates reconnection. The command exits nonzero for a
+receipt over 1,000 ms, a missing, duplicate, unexpected or reordered ball,
+or a connection or publication error.
+
+The printed JSON trace path is in the OS temporary directory. Each entry in
+`clients` holds one client's ordered sequence numbers and receive times.
+Times are milliseconds relative to `timeOrigin`. See
+[measured local results](PROJECT_CHECKLIST.md#local-websocket-delivery)
+for the scope of the test. Loopback timings exclude WAN and browser delays.
+
+### Two-server WebSocket delivery test
+
+With the same local services and migrations, run `npm run test:delivery:distributed`.
+Two Node.js server processes listened on separate loopback ports with independent
+PostgreSQL pools and Redis subscriptions. A single simulator and the 50 clients
+shared the parent process and clock. Each run used a fresh match and Redis ball
+channel with ten simulator ticks scheduled three seconds apart.
+
+Both runs delivered balls 1–6 to 25 clients per server. One client left server A,
+missed balls 7–8 while offline and reconnected to B with `since=6`. It received
+7–8 in order before 9–10 arrived live. Each run recorded 498 live receipts and
+two replays, with zero late, missing, duplicate or reordered balls. Live p95
+and maximum were 4.60 and 4.90 ms in run 1 and 14.26 and 16.01 ms in run 2.
+The trace records the port for every receipt. See the
+[per-server measurements](PROJECT_CHECKLIST.md#two-server-websocket-delivery).
 
 ### Integration tests
 

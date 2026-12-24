@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  background: #090b11;
+  color: #f8faff;
+}
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(ellipse 44rem 28rem at 18% 0%, #222a68aa, transparent);
+}
+
+.wrap { width: min(100% - 2rem, 50rem); margin-inline: auto; }
+header { background: #090b113d; backdrop-filter: blur(24px); }
+button { cursor: pointer; }
+button:focus-visible { outline: 2px solid #9bbaff; outline-offset: 2px; }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 2rem;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  color: #ffcf73;
+}
+.status[data-state="live"] { color: #52efbf; }
+.status[data-state="error"], .status[data-state="disconnected"] { color: #ff97a5; }
+.status span { box-shadow: 0 0 10px currentColor; }
+
+.score-card, .panel {
+  overflow: hidden;
+  background: linear-gradient(115deg, #191c25, #11131a 70%);
+  border: 1px solid #ffffff16;
+  border-radius: 1.25rem;
+}
+
+.score-card {
+  background: linear-gradient(110deg, #1a254e, #101933);
+  border-color: #8dafff40;
+  box-shadow: 0 12px 32px #02061844;
+}
+
+.score {
+  background:
+    linear-gradient(90deg, #182662, #223881 38%, transparent 70%),
+    url("./stadium.svg") right center / auto 100% no-repeat,
+    linear-gradient(145deg, #243587, #427ade);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+ol .badge { width: 2.25rem; font-size: 0.95rem; }
+[data-tone="extra"] { --accent: #ffc879; }
+[data-tone="wicket"] { --accent: #ff8995; }
+[data-tone="four"] { --accent: #52edc0; }
+[data-tone="six"] { --accent: #cca6ff; }
+[data-tone="run"] { --accent: #90baff; }
+[data-tone="dot"] { --accent: #cad1e0; }
+.badge[data-tone] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, #111627);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+p:is([data-tone="wicket"], [data-tone="four"], [data-tone="six"]) { color: var(--accent); }
+
+@media (width < 40rem) {
+  .score {
+    background:
+      linear-gradient(90deg, #182662, #223881f5 42%, #223881aa 58%, transparent 77%),
+      url("./stadium.svg") calc(100% + max(0px, 11.5rem - 45vw)) bottom / auto 100% no-repeat,
+      linear-gradient(145deg, #243587, #427ade);
+  }
+}
+
+@media (width < 23rem) {
+  .wrap { width: calc(100% - 1.25rem); }
+  .status { padding-inline: 0.55rem; font-size: 0.75rem; }
+  header .wrap { flex-wrap: wrap; }
+  .badge { width: 1.45rem; }
+}
+
+@media (width >= 40rem) {
+  .badge { width: 2rem; font-size: 0.875rem; }
+  ol .badge { width: 2.65rem; font-size: 1rem; }
+}

@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 220" fill="none">
+  <defs>
+    <radialGradient id="sky" cx=".56" cy=".72" r=".75">
+      <stop stop-color="#7acffe"/><stop offset=".56" stop-color="#3963cc"/><stop offset="1" stop-color="#18255e"/>
+    </radialGradient>
+    <radialGradient id="glare">
+      <stop stop-color="white"/><stop offset=".28" stop-color="#bbf1ff" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#6ddfff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x2="0" y2="1">
+      <stop stop-color="#547ed6"/><stop offset="1" stop-color="#132554"/>
+    </linearGradient>
+    <linearGradient id="wood">
+      <stop stop-color="#c37a43"/><stop offset=".22" stop-color="#fff0bb"/>
+      <stop offset=".6" stop-color="#ffce80"/><stop offset="1" stop-color="#944331"/>
+    </linearGradient>
+    <radialGradient id="leather" cx=".28" cy=".2" r=".79">
+      <stop stop-color="#ffa997"/><stop offset=".23" stop-color="#ff5355"/>
+      <stop offset=".63" stop-color="#ce123c"/><stop offset="1" stop-color="#620e36"/>
+    </radialGradient>
+    <pattern id="lights" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="3.5" cy="3.5" r="2.7" fill="#fff"/>
+    </pattern>
+    <pattern id="crowd" width="24" height="11" patternUnits="userSpaceOnUse">
+      <path d="M0 3h3m1 5h1m6-6h2m1 4h4m4-3h1M9 9h2" stroke="#87a6fd" stroke-width="2"/>
+      <path d="M3 5h1m11 4h2m4-9h1" stroke="#fff4c7" stroke-width="1.5"/>
+    </pattern>
+    <g id="tower">
+      <path d="M-3 14h6l4 112H-7z" fill="#1d3884"/>
+      <rect x="-30" y="-16" width="60" height="34" rx="3" fill="#283d8f"/>
+      <ellipse rx="95" ry="76" fill="url(#glare)"/>
+      <rect x="-28" y="-14" width="56" height="28" fill="url(#lights)"/>
+    </g>
+    <g id="stump">
+      <rect width="11" height="127" rx="3" fill="url(#wood)"/>
+      <path d="M0 16h11M0 21h11M0 100h11M0 105h11" stroke="#2347a0" stroke-width="3"/>
+      <path d="M2 29v65" stroke="white" opacity=".5"/>
+    </g>
+    <g id="bail">
+      <path d="M0 0h23" stroke="#ebac65" stroke-width="4"/>
+      <rect x="4" y="-4" width="15" height="8" rx="2" fill="#ffe1a3"/>
+      <path d="M5 2h13" stroke="#c57649" stroke-width="3"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h500v220H0z"/>
+  <path d="M167 109 323 13 201 104zM314 80 440 5 329 88zM69 109 193 50 87 109z" fill="#a6e6ff" opacity=".08"/>
+  <path d="M135 47h2m63-18h1m48 57h2m15-67h2m51 26h2m85-24h2m-4 59h1m78-57h2m-194 42h1" stroke="#c1f8ff" stroke-width="2"/>
+  <use href="#tower" transform="translate(218 66) rotate(10) scale(.74)"/>
+  <use href="#tower" transform="translate(462 50) rotate(-12) scale(.89)"/>
+  <path d="M0 103Q267 170 500 93V186H0" fill="#142560"/>
+  <path d="M0 103Q267 170 500 93V186H0" fill="url(#crowd)" opacity=".55"/>
+  <path d="M0 103Q267 170 500 93M0 144Q267 188 500 133" stroke="#182f81" stroke-width="9"/>
+  <path d="M0 103Q267 170 500 93M0 144Q267 188 500 133" stroke="#79c9ff" stroke-width="2.5"/>
+  <path d="M0 175Q307 188 500 164V220H0" fill="url(#ground)"/>
+  <path d="M0 175Q307 188 500 164" stroke="#b3eaff" stroke-width="2"/>
+  <path d="M150 220 326 177h61l113 32v11" fill="#a7b5ff" opacity=".14"/>
+  <path d="m158 211 336-15m-184-12-40 36m129-38 63 38" stroke="#bddbff" opacity=".7" stroke-width="2"/>
+  <ellipse cx="375" cy="193" rx="74" ry="7" fill="#12173c" opacity=".65"/>
+  <g transform="translate(352 59) rotate(4)">
+    <use href="#stump"/><use href="#stump" x="24"/><use href="#stump" x="48"/>
+    <use href="#bail" x="6"/><use href="#bail" x="30"/>
+  </g>
+  <g transform="translate(337 164) rotate(-30)">
+    <circle r="32" fill="url(#leather)" stroke="#ff8670"/>
+    <path d="M-6-31Q17 0-6 31" stroke="#81092d" stroke-width="3"/>
+    <path d="M-11-30Q12 0-11 30M-7-31Q16 0-7 31M-2-32Q22 0-2 32M2-32Q26 0 2 32"
+          stroke="#ffe6c5" stroke-width="1.4" stroke-dasharray="3 2"/>
+  </g>
+</svg>

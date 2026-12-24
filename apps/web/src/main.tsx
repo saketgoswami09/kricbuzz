@@ -1,0 +1,15 @@
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { followDemo, type MatchState } from "./followDemo";
+import { MatchCentre } from "./MatchCentre";
+import "./styles.css";
+
+function App() {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<MatchState>({ connection: "loading", balls: [] });
+  useEffect(() => followDemo(setState), [attempt]);
+
+  return <MatchCentre state={state} retry={() => setAttempt(n => n + 1)} />;
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

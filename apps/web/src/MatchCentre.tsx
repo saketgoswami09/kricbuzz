@@ -1,0 +1,181 @@
+import { useState } from "react";
+import type { MatchState } from "./followDemo";
+import { computeScore, currentInnings, type Ball } from "./match";
+
+const labels = {
+  loading: "Loading", error: "Unavailable", connecting: "Connecting",
+  live: "Live", disconnected: "Disconnected", reconnecting: "Reconnecting"
+};
+
+function Header({ connection }: Pick<MatchState, "connection">) {
+  return (
+    <header className="sticky top-0 z-10">
+      <div className="wrap flex items-center justify-between gap-2 py-5 sm:py-7">
+        <div className="flex items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
+          <svg width="36" height="32" viewBox="0 0 40 34" fill="none" aria-hidden="true">
+            <path d="M2 10h17L8 14zM0 18h14l-9 4zM5 26h13l-5 3z" fill="#8cafff"/>
+            <circle cx="24" cy="17" r="15" fill="#536aff"/>
+            <path d="M10 22q19 1 20-19M13 26Q32 26 34 6" stroke="white" strokeWidth="2"/>
+            <path d="M11 24Q30 24 32 4" stroke="white" strokeDasharray="2 2"/>
+          </svg>
+          <span>Krikbuzz <span className="text-indigo-300">Live</span></span>
+        </div>
+        <span role="status" className="status" data-state={connection}>
+          <span className="size-2 rounded-full bg-current" />{labels[connection]}
+        </span>
+      </div>
+    </header>
+  );
+}
+
+const extraNames = { none: "", no_ball: "No ball", wide: "Wide", bye: "Bye", leg_bye: "Leg bye" };
+
+function outcome(ball: Ball) {
+  const { runs, wickets } = computeScore([ball]);
+  const total = runs === 1 ? "1 run" : runs + " runs";
+  const extra = extraNames[ball.extrasType];
+  if (wickets) {
+    const kind = ball.wicketType?.replace("_", " ");
+    return { tone: "wicket", mark: "W", text: ["Wicket", kind, extra, runs && total].filter(Boolean).join(" · ") };
+  }
+  if (extra) {
+    const mark = { wide: "Wd", no_ball: "Nb", bye: "B", leg_bye: "Lb", none: "" }[ball.extrasType];
+    return { tone: "extra", mark, text: extra + " · " + total };
+  }
+  const tone = runs === 6 ? "six" : runs === 4 ? "four" : runs ? "run" : "dot";
+  return { tone, mark: runs, text: runs ? total : "Dot ball" };
+}
+
+function inningsLabel(innings: number) {
+  return innings === 1 ? "1st innings" : "2nd innings";
+}
+
+function ScoreCard({ innings, score, over }: ReturnType<typeof currentInnings>) {
+  const remaining = 6 - score.legalBalls % 6;
+  return (
+    <section className="score-card" aria-labelledby="match-title">
+      <div className="score px-5 py-6 sm:px-9 sm:py-8">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 id="match-title" className="text-lg font-semibold sm:text-2xl">Demo match</h1>
+          <span className="border-l border-white/30 pl-3 text-sm text-blue-100 sm:text-base">
+            {inningsLabel(innings)}
+          </span>
+        </div>
+        <div aria-live="polite" aria-atomic="true" className="my-3 flex flex-wrap items-baseline gap-x-3 sm:my-4">
+          <strong className="text-[clamp(2.25rem,12vw,4.5rem)] leading-none tracking-tight">
+            {score.runs}/{score.wickets}
+          </strong>
+          <span className="text-sm text-blue-100 sm:text-xl">{score.overs} overs</span>
+        </div>
+        <p className="text-sm text-blue-200 sm:text-base">
+          Run rate <strong className="ml-1 font-semibold text-white">{score.runRate.toFixed(2)}</strong>
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/10 px-5 py-4 sm:gap-x-6 sm:px-9">
+        <h2 className="w-full text-sm font-medium text-blue-100 min-[30rem]:w-auto sm:text-base">This over</h2>
+        <ul className="flex flex-wrap gap-1.5 sm:gap-2">
+          {over.map(ball => {
+            const { tone, mark, text } = outcome(ball);
+            return <li key={ball.seq} className="badge" data-tone={tone} aria-label={text}>{mark}</li>;
+          })}
+          {Array.from({ length: remaining }, (_, i) =>
+            <li className="badge border border-dashed border-blue-200/35" aria-hidden="true" key={"empty" + i} />
+          )}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Delivery({ ball, boundary }: { ball: Ball; boundary: boolean }) {
+  const { tone, mark, text } = outcome(ball);
+  return (
+    <li>
+      {boundary && <h3 className="bg-indigo-400/10 px-4 py-2 text-sm text-indigo-200">{inningsLabel(ball.innings)}</h3>}
+      <div className="flex items-center gap-3 px-3 py-3.5 sm:gap-5 sm:px-6 sm:py-4">
+        <span className="w-7 shrink-0 text-center text-sm font-medium text-slate-300 sm:w-10 sm:text-base">
+          <span className="sr-only">Innings {ball.innings}, delivery </span>{ball.over}.{ball.ballInOver}
+        </span>
+        <span className="badge shrink-0" data-tone={tone} aria-hidden="true">{mark}</span>
+        <div className="min-w-0 grow text-sm sm:text-base">
+          <p className="font-semibold" data-tone={tone}>{text}</p>
+          <p className="mt-0.5 text-xs wrap-anywhere text-slate-400 sm:text-sm">
+            {ball.bowler} to {ball.batter}
+          </p>
+        </div>
+        <span className="text-xs text-slate-400 sm:text-sm">#{ball.seq}</span>
+      </div>
+    </li>
+  );
+}
+
+const pageSize = 30;
+
+function BallFeed({ balls, innings }: Pick<MatchState, "balls"> & { innings: number }) {
+  const [newest, setNewest] = useState(true);
+  const [limit, setLimit] = useState(pageSize);
+  const visible = newest ? balls.slice(-limit).reverse() : balls.slice(0, limit);
+  return (
+    <section aria-labelledby="feed-title" className="mt-5 sm:mt-7">
+      <div className="mb-2 flex items-center justify-between sm:mb-3">
+        <h2 id="feed-title" className="text-xl font-semibold tracking-tight sm:text-2xl">Ball by ball</h2>
+        {balls.length > 0 && (
+          <button className="flex min-h-11 items-center gap-1.5 text-sm text-slate-300 hover:text-white"
+            onClick={() => { setNewest(!newest); setLimit(pageSize); }}>
+            <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none"
+              strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 13V2L2 5m9-2v11l3-3"/>
+            </svg>
+            {newest ? "Newest first" : "Oldest first"}
+          </button>
+        )}
+      </div>
+      <div className="panel">
+        {balls.length === 0 ? <p className="p-8 text-center text-slate-300">Waiting for the first ball…</p> : (
+          <ol className="divide-y divide-white/8">
+            {visible.map((ball, i) => (
+              <Delivery key={ball.seq} ball={ball} boundary={ball.innings !== (visible[i - 1]?.innings ?? innings)} />
+            ))}
+          </ol>
+        )}
+        {balls.length > limit && (
+          <button onClick={() => setLimit(limit + pageSize)}
+            className="w-full border-t border-white/10 p-4 text-sm font-medium text-indigo-300 hover:text-white">
+            Show {newest ? "earlier" : "later"} balls
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function MatchCentre({ state, retry }: { state: MatchState; retry: () => void }) {
+  const { connection } = state;
+  const current = currentInnings(state.balls, state.initialInnings);
+  return (
+    <>
+      <Header connection={connection} />
+      <main className="wrap pb-12">
+        {connection === "loading" ? <p className="panel py-16 text-center">Loading match…</p>
+          : connection === "error" ? (
+            <section className="panel px-4 py-12 text-center" role="alert">
+              <h1 className="text-xl font-semibold">Couldn’t load the demo match</h1>
+              <button onClick={retry} className="mt-5 rounded-full bg-indigo-600 px-6 py-3 font-semibold hover:bg-indigo-500">
+                Try again
+              </button>
+            </section>
+          ) : (
+            <>
+              {(connection === "disconnected" || connection === "reconnecting") && (
+                <p className="mb-4 rounded-xl bg-amber-300/10 p-3 text-center text-sm text-amber-200">
+                  Live updates paused. Retrying automatically…
+                </p>
+              )}
+              <ScoreCard {...current} />
+              <BallFeed balls={state.balls} innings={current.innings} />
+            </>
+          )}
+      </main>
+    </>
+  );
+}

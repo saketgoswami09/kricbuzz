@@ -4,11 +4,12 @@ import type { predictions } from "../../../../server/src/schema";
 import { t20 } from "../../../../server/src/simulator";
 import { authenticatedPost } from "../account/auth";
 import type { currentInnings } from "../../match/match";
+import { inningsLabel } from "../../match/presentation";
 
 type Bucket = typeof predictions.$inferSelect.bucket;
 const buckets: Bucket[] = ["0-5", "6-10", "11+"];
 type Target = { innings: number; over: number };
-type Feedback = { target: string; status: "pending" | "saved" | "locked" | "error"; message: string };
+type Feedback = { target: string; label: string; status: "pending" | "saved" | "locked" | "error"; message: string };
 
 async function predict(target: Target, bucket: Bucket): Promise<Pick<Feedback, "status" | "message">> {
   const response = await authenticatedPost(`${matchPath}/predictions`, { ...target, bucket });
@@ -57,18 +58,19 @@ function Choices({ live, pending, onSubmit, onChoose }: {
 
 function FanPrediction({ target, live }: { target: Target; live: boolean }) {
   const [feedback, setFeedback] = useState<Feedback>();
-  const label = `Innings ${target.innings} · Over ${target.over + 1}`;
+  const identity = `${target.innings}:${target.over}`;
+  const label = `${inningsLabel(target.innings)} · Over ${target.over + 1}`;
   const pending = feedback?.status === "pending";
   const finalOverStarted = target.over >= t20.overs;
-  const closed = feedback?.target === label && (feedback.status === "saved" || feedback.status === "locked");
+  const closed = feedback?.target === identity && (feedback.status === "saved" || feedback.status === "locked");
 
   async function submit(bucket: Bucket) {
-    setFeedback({ target: label, status: "pending", message: "Submitting prediction…" });
+    setFeedback({ target: identity, label, status: "pending", message: "Submitting prediction…" });
     try {
       const result = await predict(target, bucket);
-      setFeedback({ target: label, ...result });
+      setFeedback({ target: identity, label, ...result });
     } catch {
-      setFeedback({ target: label, status: "error", message: "Could not confirm your prediction. Please try again." });
+      setFeedback({ target: identity, label, status: "error", message: "Could not confirm your prediction. Please try again." });
     }
   }
 
@@ -82,15 +84,15 @@ function FanPrediction({ target, live }: { target: Target; live: boolean }) {
         <p className="mt-2 text-muted">Wait for the next innings to predict again.</p>
       ) : (
         <>
-          {!closed && <Choices key={label} live={live} pending={pending} onSubmit={submit}
+          {!closed && <Choices key={identity} live={live} pending={pending} onSubmit={submit}
             onChoose={() => setFeedback(undefined)} />}
           {!live && !closed && <p className="mt-2 text-sm text-warning">Waiting for live updates to resume.</p>}
         </>
       )}
-      {feedback && (!pending || feedback.target !== label) && (
+      {feedback && (!pending || feedback.target !== identity) && (
         <p role={feedback.status === "error" || feedback.status === "locked" ? "alert" : "status"}
           className={feedback.status === "saved" ? "mt-2 text-pitch" : "mt-2 text-warning"}>
-          {feedback.target !== label && feedback.target + " · "}{feedback.message}
+          {feedback.target !== identity && feedback.label + " · "}{feedback.message}
         </p>
       )}
     </>

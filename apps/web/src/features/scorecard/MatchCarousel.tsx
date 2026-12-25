@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { Fragment, useRef, useState, type ComponentProps } from "react";
 import placeholder from "../../assets/player-placeholder.svg";
-import { ScoreCard, SplitBar } from "./ScoreCard";
+import { ScoreCard } from "./ScoreCard";
 import { sampleFixtures, type SampleFixture } from "./sampleFixtures";
 import "./matchCards.css";
 
@@ -50,7 +50,6 @@ function SampleCard({ fixture }: { fixture: SampleFixture }) {
         <p>{fixture.date}<br />{fixture.time}</p>
       </div>
       <p className="fixture-summary">Upcoming</p>
-      <SplitBar labels={[teams[0], "TIE", teams[1]]} values={fixture.forecast} description="Sample forecast" />
     </> : <>
       <div className="fixture-teams">
         {teams.map((team, i) => <Fragment key={team}>
@@ -71,7 +70,10 @@ function SampleCard({ fixture }: { fixture: SampleFixture }) {
 export function MatchCarousel(props: ComponentProps<typeof ScoreCard>) {
   return <section className="match-carousel" aria-label="Match cards">
     <ScoreCard {...props} />
-    <FixtureCarousel />
+    <details className="sample-fixtures">
+      <summary>Sample fixtures &amp; results <span>Illustrative only</span></summary>
+      <FixtureCarousel />
+    </details>
   </section>;
 }
 

@@ -126,8 +126,9 @@ describe("match centre", () => {
     expect(html).toContain("1st innings");
   });
 
-  it("labels later innings with their actual number", () => {
-    expect(render("live", [{ ...delivery, innings: 3 }])).toContain("3rd innings");
-    expect(render("live", [{ ...delivery, innings: 11 }])).toContain("11th innings");
+  it("uses first/second innings labels for later match cycles", () => {
+    expect(render("live", [{ ...delivery, innings: 63 }])).toContain("1st innings");
+    expect(render("live", [{ ...delivery, innings: 64 }])).toContain("2nd innings");
+    expect(render("live", [{ ...delivery, innings: 63 }])).not.toContain("63rd innings");
   });
 });

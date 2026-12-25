@@ -1,13 +1,26 @@
 @import "tailwindcss";
+@import "@fontsource/barlow-condensed/latin-700.css";
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+}
 
 @theme {
-  --color-canvas: #f3f7f5;
-  --color-mint: #edf9f2;
-  --color-pitch: #006d3a;
-  --color-grass: #00994e;
-  --color-ink: #111b18;
-  --color-muted: #52645e;
-  --color-rule: #dee8e2;
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Barlow Condensed", var(--font-sans);
+  --color-canvas: #f5f5f5;
+  --color-mint: #f3f7e3;
+  --color-pitch: #4d621c;
+  --color-grass: #8aa62a;
+  --color-lime: #c5dd54;
+  --color-charcoal: #2c393f;
+  --color-ink: #283338;
+  --color-muted: #59676d;
+  --color-rule: #e0e5e5;
   --color-line: #74837b;
   --color-danger: #bb1724;
   --color-amber-50: #fffbeb;
@@ -20,7 +33,7 @@
 
 @layer base {
   :root {
-    font-family: "Segoe UI", system-ui, sans-serif;
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     color: var(--color-ink);
     background: var(--color-canvas);
@@ -30,6 +43,12 @@
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
   h1, h2 { font-weight: 700; letter-spacing: -.025em; }
+  .match-intro h1, .team-score strong, .cricket-about-heading h2,
+  .cricket-story h3, .cricket-story-dialog h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: normal;
+  }
   h1 { font-size: 1.25rem; }
   h2 { font-size: 1.0625rem; }
   @media (prefers-reduced-motion: no-preference) {
@@ -38,12 +57,12 @@
 }
 
 @layer components {
-  .wrap { width: min(100% - 2rem, 68rem); margin-inline: auto; }
+  .wrap { width: min(100% - 2rem, 60rem); margin-inline: auto; }
   .panel {
     background: white;
     border: 1px solid var(--color-rule);
     border-radius: 12px;
-    box-shadow: 0 2px 4px #0b482005;
+    box-shadow: none;
   }
   .field {
     @apply block w-full rounded-lg border border-line bg-white px-3 py-2.5 text-base;
@@ -52,7 +71,7 @@
     @apply inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold;
   }
   .quiet { @apply text-pitch hover:bg-mint; }
-  .action { @apply bg-pitch text-white hover:bg-green-900 disabled:bg-rule disabled:text-muted; }
+  .action { @apply bg-lime text-ink hover:bg-[#b5cf3e] disabled:bg-rule disabled:text-muted; }
   .notice { @apply rounded-md bg-rose-50 p-3 text-sm text-danger; }
   .heading { @apply flex min-h-14 items-center justify-between gap-2 border-b border-rule px-4; }
   .status {
@@ -66,13 +85,35 @@
     @apply grid size-8 shrink-0 place-items-center rounded-full bg-canvas text-sm font-bold text-ink;
   }
   .badge[data-tone="wicket"] { @apply bg-danger text-white; }
-  .badge[data-tone="four"] { @apply bg-four text-white; }
-  .badge[data-tone="six"] { @apply bg-six text-white; }
+  .badge[data-tone="four"] { @apply bg-lime text-ink; }
+  .badge[data-tone="six"] { @apply bg-pitch text-white; }
   .badge[data-tone="extra"] { @apply bg-amber-50 text-warning; }
   [data-tone="wicket"]:not(.badge) { color: var(--color-danger); }
   [data-tone="four"]:not(.badge) { color: var(--color-four); }
   [data-tone="six"]:not(.badge) { color: var(--color-six); }
 }
+
+.site-header { background: var(--color-charcoal); color: white; }
+.site-header nav button { color: #d5dee1; }
+.site-header nav button:hover { background: #39484f; }
+@media (width >= 48rem) {
+  .site-header nav { background: transparent; }
+  .site-header nav :focus-visible { outline-color: var(--color-lime); }
+}
+.site-header nav button[aria-pressed="true"], .site-header .text-pitch { color: var(--color-lime); }
+.site-header section[aria-label="Account"] > div > button:not(.action) { color: #e3e9ec; }
+.site-header section[aria-label="Account"] > div > .text-muted { color: #d5dee1; }
+.site-header section[aria-label="Account"] > div > button:focus-visible { outline-color: var(--color-lime); }
+.site-header dialog { color: var(--color-ink); }
+.site-header dialog .text-pitch { color: var(--color-pitch); }
+.skip-link { position: fixed; top: -100px; left: 12px; z-index: 50; padding: 12px 20px; background: white; color: var(--color-ink); border: 2px solid var(--color-focus); }
+.skip-link:focus { top: 8px; }
+.match-workspace { background: white; border-radius: 8px; overflow: clip; }
+.match-tablist { border: 0; border-bottom: 1px solid var(--color-rule); border-radius: 0; }
+.match-tablist button { min-height: 48px; }
+.match-tablist svg { display: none; }
+.match-panel { margin-top: 0; }
+.match-panel > .panel { border: 0; }
 
 
 dialog { margin: auto; width: min(92vw, 25rem); border-radius: 16px; }
@@ -85,4 +126,8 @@ body:has(dialog[open]) { overflow: hidden; }
   .panel { border-radius: 0; border-inline: none; box-shadow: none; }
   main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   .over-strip .badge { width: min(8.5vw, 32px); height: min(8.5vw, 32px); font-size: 13px; }
+  .site-header nav button { color: var(--color-muted); }
+  .site-header nav button:hover { background: var(--color-mint); }
+  .site-header nav button[aria-pressed="true"] { color: var(--color-pitch); }
+  .match-workspace { margin-inline: 12px; }
 }

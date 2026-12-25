@@ -19,7 +19,13 @@ it("keeps the live card and details pinned through fixture navigation and reconn
   try {
     render("live");
     const pinned = selected();
-    expect(pinned?.textContent).toContain("Demo match");
+    const samples = host.querySelector<HTMLDetailsElement>("details.sample-fixtures")!;
+    expect(samples).toBeTruthy();
+    expect(samples.open).toBe(false);
+    expect(samples.querySelector("summary")?.textContent).toContain("Sample fixtures");
+    expect(host.querySelector('[aria-label="Sample forecast"]')).toBeNull();
+    expect(host.querySelector(".match-intro")?.textContent).toContain("Demo match");
+    expect(pinned?.getAttribute("aria-labelledby")).toBe("match-title");
     expect(fixture()).toContain("Bangalore");
     click("Match details");
     const seen = new Set<string | undefined>();

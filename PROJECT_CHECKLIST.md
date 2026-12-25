@@ -1,5 +1,51 @@
 # Krikbuzz Live
 
+## Below-match about and sample editorial
+
+- [x] Add the second-reference layout below the match panels and Ask: a lead story, smaller editorial features, an About Krikbuzz Live section and a cricket sidebar.
+- [x] Use India and Australia throughout the new mock stories and fixtures, with explicit sample labels and no fabricated live scores, results or dates. The actual demo match keeps its recorded teams and data.
+- [x] Provide four complete local sample articles in accessible native dialogs, reusing the existing cricket illustrations.
+- [x] Connect the community and prediction prompts to the existing login/chat and leaderboard/prediction flows.
+- [x] Verify layouts at 320px, 375px and 1440px without horizontal page overflow. Verify article keyboard opening, Escape and focus return, a scrollable narrow-screen dialog, login focus return and prediction navigation.
+
+Verified with all 136 client tests, both workspace typechecks and the production
+web build. The new unit coverage checks section placement, mock/live separation,
+India/Australia copy, complete article opening/closing without HTTP requests and
+community/prediction callbacks. Existing match features remain covered by their
+client suites. No server or match-state changes were needed.
+
+This addition changes `apps/web/src/app/MatchCentre.tsx` and adds
+`apps/web/src/features/about/{CricketAbout.tsx,StoryCard.tsx,StoryDialog.tsx,sampleStories.ts,cricketAbout.css}`
+and `apps/web/test/cricketAbout.test.tsx`.
+
+## Figma reference UI refinement
+
+- [x] Apply the supplied charcoal-and-lime reference to the existing React match centre: real team pairing, two-team score panel, chase equation and match tabs.
+- [x] Give the latest matched commentary visual emphasis, retain over grouping and expandable history, and preserve pause/resume, sort, highlights and New commentary controls.
+- [x] Keep sample fixtures behind a labeled disclosure and remove their forecast presentation. Keep all sample fixture source data separate from the live match.
+- [x] Show cycle-relative 1st/2nd innings labels while retaining internal innings IDs in predictions and replay. Omit unavailable targets and run rates.
+- [x] Show recorded last-delivery players and current-over outcomes without inferring the next pair or adding player figures or win probabilities.
+- [x] Verify populated layouts at 320px, 375px and 1440px, with no horizontal page overflow. Inspect the browser accessibility tree and check keyboard tab arrows/Home, commentary pause/resume, highlights, over expansion, the sample disclosure and login Escape/focus return.
+- [ ] Complete a full assistive-technology screen-reader audit; browser accessibility-tree inspection is not a screen-reader certification.
+
+Verification: all 133 client tests passed, both workspace typechecks passed,
+and the production web build passed. The API and existing simulator were run
+against the local PostgreSQL/Redis data for browser checks. No server, scoring,
+simulator, API contract or WebSocket-format changes were made.
+
+Data limitation: player names on a persisted ball describe that delivery.
+They do not reliably expose the next active pair or next bowler. The context
+panel therefore says Last delivery and clears player names at innings transitions.
+
+Changed UI files: `app/MatchCentre.tsx`, `app/MatchTabs.tsx`,
+`components/Brand.tsx`, `features/scorecard/ScoreCard.tsx`,
+`features/scorecard/MatchCarousel.tsx`, new `features/scorecard/MatchContext.tsx`,
+`features/scorecard/matchCards.css`, `features/commentary/BallFeed.tsx`,
+`features/commentary/CommentaryOver.tsx`, `features/commentary/Delivery.tsx`,
+`features/commentary/commentary.css`, `features/predictions/PredictionPanel.tsx`,
+`match/presentation.ts` and `styles.css` (all under `apps/web/src`).
+Regression coverage lives in `apps/web/test/{MatchCentre,scoreHeader,matchCarousel,commentary,predictions,matchContext}.test.tsx`.
+
 ## Project brief status
 
 Reviewed against the repository on 25 December 2026. Checked items identify

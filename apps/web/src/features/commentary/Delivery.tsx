@@ -1,5 +1,5 @@
 import type { Ball } from "../../match/match";
-import { count, deliveryOutcome } from "../../match/presentation";
+import { count, deliveryOutcome, inningsLabel } from "../../match/presentation";
 
 const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -15,6 +15,12 @@ export function Delivery({ ball, line, featured }: { ball: Ball; line?: string; 
       <span className="badge size-6 text-xs" data-tone={tone}
         data-dismissal={tone === "wicket" ? ball.wicketType : undefined} aria-hidden="true">{mark}</span>
       <div className="delivery-copy">
+        {featured && <span className="latest-label">Latest commentary</span>}
+        <div className="delivery-event">
+          <span data-tone={tone}>{text}</span>
+          {ball.freeHit && <span data-tone="free-hit">Free hit</span>}
+          {ball.extrasRuns > 0 && ball.runsBat > 0 && <span>{count(ball.extrasRuns, "extra")}</span>}
+        </div>
         <strong>{players}</strong>
         {description && <>
           {!repeatsPlayers && " · "}
@@ -22,13 +28,8 @@ export function Delivery({ ball, line, featured }: { ball: Ball; line?: string; 
         </>}
         {ball.nonStriker && <span className="delivery-partner">Non-striker {ball.nonStriker}</span>}
       </div>
-      <div className="delivery-event">
-        <span data-tone={tone}>{text}</span>
-        {ball.freeHit && <span data-tone="free-hit">Free hit</span>}
-        {ball.extrasRuns > 0 && ball.runsBat > 0 && <span>{count(ball.extrasRuns, "extra")}</span>}
-      </div>
       {!Number.isNaN(date.getTime()) && <time dateTime={ball.createdAt}>{clock.format(date)}</time>}
-      <span className="sr-only"> Innings {ball.innings} · <span>#{ball.seq}</span></span>
+      <span className="sr-only"> {inningsLabel(ball.innings)} · <span>#{ball.seq}</span></span>
     </div>
   );
 }

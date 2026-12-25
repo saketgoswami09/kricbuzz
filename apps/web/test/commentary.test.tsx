@@ -108,7 +108,7 @@ it("presents each delivery as a cricket timeline entry with its sequence and com
   const entry = feed().querySelector(".delivery")!;
   expect(entry.querySelector("time")?.getAttribute("datetime")).toBe(ball(1).createdAt);
   expect(entry.textContent).toContain("#1");
-  expect(entry.textContent).toContain("Innings 1");
+  expect(entry.textContent).toContain("1st innings");
   expect(entry.querySelector(".delivery-line")?.textContent).toBe("Wide down leg.");
 });
 
@@ -204,9 +204,13 @@ it("groups by innings and over, collapses past overs and opens them in sequence 
   expect(Array.from(toggles, button => button.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
   expect(toggles[0].textContent).toContain("Over 2");
   expect(toggles[1].textContent).toContain("2 runs");
+  const controlled = document.getElementById(toggles[1].getAttribute("aria-controls")!);
+  expect(controlled).toBeTruthy();
+  expect(controlled?.hidden).toBe(true);
   expect(rows()).toEqual([expect.stringContaining("#4")]);
   act(() => toggles[1].click());
   expect(toggles[1].getAttribute("aria-expanded")).toBe("true");
+  expect(controlled?.hidden).toBe(false);
   expect(rows().map(row => row.match(/#\d+/)?.[0])).toEqual(["#4", "#2", "#1"]);
   act(() => toggles[1].click());
   expect(rows()).toHaveLength(1);
@@ -219,6 +223,7 @@ it("features the highest matched sequence even when its line precedes the ball a
   socket.receive({ type: "ball", ...ball(2), freeHit: true });
   socket.receive({ type: "commentary", seq: 1, text: "Wide down leg." });
   const latest = feed().querySelector('[aria-current="true"]')!;
+  expect(latest.textContent).toContain("Latest commentary");
   for (const part of ["0.1", "Bowler to Batter", "Free hit", "1 run", "Clipped through midwicket."]) {
     expect(latest.textContent).toContain(part);
   }

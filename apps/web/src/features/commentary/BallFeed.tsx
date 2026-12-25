@@ -48,7 +48,7 @@ export function BallFeed({ visible, connection, ...live }: FeedState & Pick<Matc
   return (
     <section aria-labelledby="feed-title" className="panel commentary-panel">
       <div className="commentary-heading">
-        <h2 id="feed-title">Live commentary</h2>
+        <h2 id="feed-title">Ball-by-ball commentary</h2>
         <span className="commentary-connection" data-live={connection === "live" && !paused} role="status">
           {connection !== "live" ? labels[connection] : paused ? "Paused" : "Live"}
         </span>

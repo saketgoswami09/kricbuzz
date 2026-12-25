@@ -15,8 +15,8 @@ export function MatchTabs({ active, select, panels }: {
   panels: Record<MatchTab, ReactNode>;
 }) {
   return (
-    <div className="min-w-0">
-      <div role="tablist" aria-label="Match details" className="hidden grid-cols-4 overflow-hidden rounded-t-xl border border-rule bg-white md:grid">
+    <div className="match-workspace min-w-0">
+      <div role="tablist" aria-label="Match details" className="match-tablist hidden grid-cols-4 overflow-hidden border border-rule bg-white md:grid">
         {tabs.map(({ name, icon: Icon }, i) => (
           <button key={name} role="tab" id={name.replace(" ", "-") + "-tab"} aria-controls={name.replace(" ", "-") + "-panel"}
             aria-selected={active === name} tabIndex={active === name ? 0 : -1}
@@ -37,7 +37,7 @@ export function MatchTabs({ active, select, panels }: {
       </div>
       {tabs.map(({ name }) => (
         <div key={name} role="tabpanel" id={name.replace(" ", "-") + "-panel"} aria-labelledby={name.replace(" ", "-") + "-tab"}
-          hidden={active !== name} tabIndex={0} className="md:mt-3 focus-visible:-outline-offset-4">
+          hidden={active !== name} tabIndex={0} className="match-panel focus-visible:-outline-offset-4">
           {panels[name]}
         </div>
       ))}

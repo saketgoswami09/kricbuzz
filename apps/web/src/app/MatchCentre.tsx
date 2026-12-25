@@ -11,6 +11,8 @@ import { MatchList } from "../features/matches/MatchList";
 import { Leaderboard } from "../features/predictions/Leaderboard";
 import { MatchCarousel } from "../features/scorecard/MatchCarousel";
 import { BattingCard } from "../features/scorecard/BattingCard";
+import { MatchContext } from "../features/scorecard/MatchContext";
+import { CricketAbout } from "../features/about/CricketAbout";
 import { MatchTabs, type MatchTab } from "./MatchTabs";
 import type { MatchState } from "../match/followDemo";
 import { matchId, currentInnings } from "../match/match";
@@ -46,14 +48,15 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
 
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-rule bg-white">
+      <a href="#match-main" className="skip-link">Skip to match</a>
+      <header className="site-header sticky top-0 z-10">
         <div className="wrap flex min-h-14 items-center gap-1">
           <Brand />
           <Navigation view={view} select={select} />
           <div className="ml-auto min-w-0"><Account loginRef={loginRef} user={user} setUser={setUser} /></div>
         </div>
       </header>
-      <main className="wrap md:py-6">
+      <main id="match-main" tabIndex={-1} className="wrap md:py-6">
         {connection === "loading" ? <p className="panel py-16 text-center">Loading match…</p>
           : connection === "error" ? (
             <section className="panel px-4 py-12 text-center" role="alert">
@@ -74,8 +77,11 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                 <div className="grid min-w-0 gap-4 md:gap-5">
                   <MatchCarousel current={current} state={state} />
                   <MatchTabs active={tab} select={name => setView(panelViews[name])} panels={{
-                    "Live commentary": <BallFeed visible={view !== "Matches" && tab === "Live commentary"}
-                      balls={state.balls} commentary={state.commentary} connection={connection} />,
+                    "Live commentary": <div className="commentary-layout">
+                      <BallFeed visible={view !== "Matches" && tab === "Live commentary"}
+                        balls={state.balls} commentary={state.commentary} connection={connection} />
+                      <MatchContext current={current} balls={state.balls} />
+                    </div>,
                     "Live chat": <LiveChat login={login} chat={state.chat} signedIn={user !== null} />,
                     Leaderboard: (
                       <div className="panel divide-y divide-rule">
@@ -86,6 +92,8 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                     Scorecard: tab === "Scorecard" && <div className="panel"><BattingCard current={current} balls={state.balls} /></div>
                   }} />
                   <AskMatch />
+                  <CricketAbout signedIn={user !== null} login={login}
+                    openChat={() => select("Chat")} openPredictions={() => select("Ranks")} />
                 </div>
               </div>
             </>

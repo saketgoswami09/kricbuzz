@@ -42,7 +42,7 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
 
   const rates = [
     { label: "Target", value: target },
-    { label: "CRR", value: runRate.toFixed(2) },
+    { label: "CRR", value: (result ? inningsScores[1].score : current.score).legalBalls ? runRate.toFixed(2) : null },
     { label: "RRR", value: result ? null : requiredRunRate?.toFixed(2) }
   ];
 
@@ -56,8 +56,11 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
   }
 
   return <>
+    <div className="match-intro">
+      <p className="match-eyebrow">Match centre / T20 <span>{matchName(matchId)}{matchId === "demo" && " · Simulated cricket"}</span></p>
+      <h1 id="match-title">{inningsScores.map(side => side.battingTeam).join(" vs ")}</h1>
+    </div>
     <section className="fixture-card pinned-match" aria-current="true" aria-labelledby="match-title">
-      <h1 id="match-title">T20 · {matchName(matchId)}</h1>
       <div className="fixture-meta">
         <span role="status" className="status" data-state={state.connection}>
           <span className={state.connection === "live" ? "motion-safe:animate-pulse" : ""} />
@@ -76,22 +79,27 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
           const score = active && !result ? current.score : side.score;
           const crest = crests.get(side.battingTeam);
           return <div key={side.innings} role="group" aria-label={side.battingTeam + " score"} data-active={active}>
-            {crest ? <img src={crest} alt="" width="26" height="26" /> : <span />}
-            <span className="wrap-anywhere">{side.battingTeam}</span>
-            {side.innings > shownInnings ? <span className="col-span-2 text-sm text-neutral-600">Yet to bat</span> : <>
+            <div className="team-heading">
+              {crest ? <img src={crest} alt="" width="26" height="26" /> : <span />}
+              <span className="wrap-anywhere">{side.battingTeam}</span>
+            </div>
+            {side.innings > shownInnings ? <p className="team-waiting">Yet to bat</p> : <div className="team-score">
               <strong>{score.runs}/{score.wickets}</strong>
-              <span aria-label={"Overs: " + score.overs}>({score.overs})</span>
-            </>}
+              <span aria-label={"Overs: " + score.overs}>({score.overs} overs)</span>
+            </div>}
+            <p className="team-state">{active && !result ? "Batting" : side.innings < shownInnings || result ? "Innings complete" : "Bowling"}</p>
           </div>;
         })}
       </div>
-      <p className="fixture-summary">{summary}</p>
-      <dl className="fixture-rates">
-        {rates.map(({ label, value }) => <div key={label} role="group" aria-label={label + " " + (value ?? "unavailable")}>
-          <dt>{label}</dt>
-          <dd>{value ?? "–"}</dd>
-        </div>)}
-      </dl>
+      <div className="score-footer">
+        <p className="fixture-summary">{summary}</p>
+        <dl className="fixture-rates">
+          {rates.filter(rate => rate.value != null).map(({ label, value }) => <div key={label} role="group" aria-label={label + " " + value}>
+            <dt><abbr title={label === "CRR" ? "Current run rate" : label === "RRR" ? "Required run rate" : "Chase target"}>{label}</abbr></dt>
+            <dd>{value}</dd>
+          </div>)}
+        </dl>
+      </div>
     </section>
     <div hidden={!expanded} id="delivery-details" className="fixture-details text-sm">
       <div>

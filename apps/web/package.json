@@ -9,6 +9,8 @@
     "typecheck": "tsc --project tsconfig.json"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource/barlow-condensed": "^6.0.0",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -17,6 +17,19 @@ function scoreHeader(balls: Ball[], connection: MatchState["connection"] = "live
 }
 
 describe("match score header", () => {
+  it("shows the real team pairing and omits unavailable rates", () => {
+    const empty = scoreHeader([]).split('id="delivery-details"')[0];
+    expect(empty).toContain("Mumbai Mariners vs Delhi Falcons");
+    expect(empty).not.toContain('aria-label="Target');
+    expect(empty).not.toContain('aria-label="CRR');
+    expect(empty).not.toContain('aria-label="RRR');
+  });
+
+  it("keeps the completed chase in the displayed cycle", () => {
+    const html = scoreHeader([{ ...ball, innings: 63 }, { ...ball, innings: 64, seq: 2, runsBat: 6 }]);
+    expect(html.split('id="delivery-details"')[0]).toContain("2nd innings");
+    expect(html).toContain("Won by 10 wickets");
+  });
   it("connects the active score to the batting team and identifies the simulated match", () => {
     const html = scoreHeader([ball]);
     expect(html).toContain("Demo match");

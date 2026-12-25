@@ -159,6 +159,19 @@ it.each(["0-5", "6-10", "11+"])("submits %s exactly once for the empty new innin
   expect(request).toHaveBeenCalledTimes(1);
 });
 
+it("uses cycle-relative labels while keeping distinct prediction identities", async () => {
+  render([], 63);
+  expect(panel().textContent).toContain("1st innings");
+  expect(panel().textContent).not.toContain("Innings 63");
+  choose("6-10");
+  request.mockResolvedValueOnce(Response.json({}, { status: 201 }));
+  await submit();
+  expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toEqual({ innings: 63, over: 0, bucket: "6-10" });
+  render([], 65);
+  expect(panel().querySelectorAll("input")).toHaveLength(3);
+  expect(panel().querySelector("input:checked")).toBeNull();
+});
+
 it.each(["wide", "no_ball"] as const)("skips an over started by a %s and keeps the target through its last ball", async extrasType => {
   const illegal = ball(1, { extrasType, isLegal: false, runsBat: 0, extrasRuns: 1 });
   render([illegal]);

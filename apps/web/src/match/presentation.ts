@@ -24,10 +24,9 @@ export function deliveryOutcome(ball: Ball) {
 }
 
 export function inningsLabel(innings: number) {
-  const suffix = innings % 100 >= 11 && innings % 100 <= 13
-    ? "th"
-    : ["th", "st", "nd", "rd"][innings % 10] ?? "th";
-  return `${innings}${suffix} innings`;
+  // Odd/even IDs identify the first/chase innings in each simulator cycle.
+  // This is presentation only; replay and prediction IDs are unchanged.
+  return innings % 2 ? "1st innings" : "2nd innings";
 }
 
 export function count(value: number, unit: string) {

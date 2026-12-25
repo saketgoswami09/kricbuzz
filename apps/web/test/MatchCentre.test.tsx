@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { MatchCentre } from "../src/MatchCentre";
-import type { MatchState } from "../src/followDemo";
-import type { Ball } from "../src/match";
+import { MatchCentre } from "../src/app/MatchCentre";
+import type { MatchState } from "../src/match/followDemo";
+import type { Ball } from "../src/match/match";
 
 const delivery: Ball = {
   id: 1, matchId: "demo", seq: 1, innings: 1, over: 0, ballInOver: 1,

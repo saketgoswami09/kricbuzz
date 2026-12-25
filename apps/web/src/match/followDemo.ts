@@ -1,5 +1,5 @@
-import type { ChatEvent } from "../../server/src/chatEvents";
-import type { CommentaryEvent } from "../../server/src/commentary";
+import type { ChatEvent } from "../../../server/src/chatEvents";
+import type { CommentaryEvent } from "../../../server/src/commentary";
 import { matchId, matchPath, type Ball, type Match } from "./match";
 
 type LeaderboardEntry = { userId: string; name: string; points: number };

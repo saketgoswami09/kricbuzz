@@ -1,5 +1,5 @@
-import { demoTeams, matchState, type MatchSnapshot } from "../../server/src/matchState";
-import type { balls, matches } from "../../server/src/schema";
+import { demoTeams, matchState, type MatchSnapshot } from "../../../server/src/matchState";
+import type { balls, matches } from "../../../server/src/schema";
 
 type JsonRow<T> = Omit<T, "createdAt"> & { createdAt: string };
 // Each selected match opens in its own document, keeping cursors and drafts isolated.
@@ -25,4 +25,4 @@ export function currentInnings(history: readonly Ball[], initialInnings?: number
   return { ...snapshot, innings, over };
 }
 
-export { computeScore } from "../../server/src/computeScore";
+export { computeScore } from "../../../server/src/computeScore";

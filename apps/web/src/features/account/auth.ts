@@ -1,4 +1,4 @@
-import type { users } from "../../server/src/schema";
+import type { users } from "../../../../server/src/schema";
 
 type Credentials = { email: string; password: string; name?: string };
 type AuthResponse = {

@@ -2,9 +2,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MatchCentre } from "../src/MatchCentre";
-import { authenticatedPost } from "../src/auth";
-import { followDemo } from "../src/followDemo";
+import { MatchCentre } from "../src/app/MatchCentre";
+import { authenticatedPost } from "../src/features/account/auth";
+import { followDemo } from "../src/match/followDemo";
 
 const account = {
   token: "a".repeat(64),
@@ -49,6 +49,7 @@ function click(label: string) {
 }
 
 it.each(["prediction", "chat"])("opens login directly from the guest %s panel", id => {
+  click(id === "prediction" ? "Leaderboard" : "Live chat");
   const button = document.querySelector<HTMLButtonElement>(`section[aria-labelledby="${id}-title"] button`);
   button!.focus();
   act(() => button!.click());

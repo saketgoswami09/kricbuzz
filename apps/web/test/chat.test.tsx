@@ -2,8 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MatchCentre } from "../src/MatchCentre";
-import { followDemo, type MatchState } from "../src/followDemo";
+import { MatchCentre } from "../src/app/MatchCentre";
+import { followDemo, type MatchState } from "../src/match/followDemo";
 
 const token = "a".repeat(64);
 const request = vi.fn<typeof fetch>();

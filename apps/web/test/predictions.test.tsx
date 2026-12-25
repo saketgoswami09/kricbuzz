@@ -2,9 +2,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MatchCentre } from "../src/MatchCentre";
-import type { MatchState } from "../src/followDemo";
-import type { Ball } from "../src/match";
+import { MatchCentre } from "../src/app/MatchCentre";
+import type { MatchState } from "../src/match/followDemo";
+import type { Ball } from "../src/match/match";
 
 const token = "a".repeat(64);
 const request = vi.fn<typeof fetch>();
@@ -28,12 +28,13 @@ function ball(seq: number, changes: Partial<Ball> = {}): Ball {
 it("keeps a delivery visible while reading history and updates the latest ball separately", () => {
   render([ball(1)]);
   const feed = document.querySelector<HTMLElement>('[aria-labelledby="feed-title"]')!;
-  vi.spyOn(feed, "getBoundingClientRect").mockReturnValue({ top: -140 } as DOMRect);
-  act(() => { window.dispatchEvent(new Event("scroll")); });
+  const viewport = document.querySelector<HTMLElement>('[aria-label="Commentary overs"]')!;
+  viewport.scrollTop = 140;
+  act(() => { viewport.dispatchEvent(new Event("scroll")); });
   render([ball(1), ball(2, { runsBat: 6 })]);
   expect(document.querySelector('[aria-label="Latest ball"]')?.textContent).toContain("0.2");
   expect(feed.textContent).not.toContain("#2");
-  const resume = [...feed.querySelectorAll("button")].find(b => b.textContent?.includes("1 new ball"));
+  const resume = [...feed.querySelectorAll("button")].find(b => b.textContent?.includes("New commentary"));
   act(() => resume!.click());
   expect(feed.textContent).toContain("#2");
 });
@@ -46,6 +47,43 @@ it("opens the match list with the derived score and returns to the match", () =>
   expect(list.textContent).toContain("4/0");
   act(() => list.querySelector("button")!.click());
   expect(document.querySelector("#match-title")!.closest("[hidden]")).toBeNull();
+});
+
+it("opens commentary first and switches panels below the live score without losing predictions", () => {
+  render([ball(1, { runsBat: 4 })]);
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  expect(tabs.map(tab => tab.textContent)).toEqual(["Live commentary", "Live chat", "Leaderboard", "Scorecard"]);
+  const visible = () => document.querySelector('[role="tabpanel"]:not([hidden])')!;
+  expect(visible().querySelector("#feed-title")).toBeTruthy();
+  act(() => tabs[1].click());
+  expect(visible().querySelector("#chat-title")).toBeTruthy();
+  expect(document.querySelector("#feed-title")!.closest("[hidden]")).toBeTruthy();
+  act(() => tabs[2].click());
+  expect(visible().textContent).toContain("No scored predictions yet");
+  choose("6-10");
+  act(() => { tabs[2].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
+  expect(document.activeElement).toBe(tabs[3]);
+  expect(visible().textContent).toContain("Batter");
+  render([ball(1, { runsBat: 4 }), ball(2, { runsBat: 6 })]);
+  expect(visible().querySelector("tbody tr")?.textContent).toContain("10");
+  expect(document.querySelector("#match-title")!.closest("[hidden]")).toBeNull();
+  act(() => tabs[2].click());
+  expect(visible().querySelector<HTMLInputElement>("input:checked")?.value).toBe("6-10");
+});
+
+it("opens every match panel from mobile navigation and keeps desktop selection in sync", () => {
+  render([ball(1)]);
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('nav button')];
+  for (const [label, title] of [["Chat", "Live chat"], ["Ranks", "Leaderboard"], ["Scorecard", "Scorecard"], ["Live", "Live commentary"]]) {
+    const button = buttons.find(item => item.textContent === label)!;
+    act(() => button.click());
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    const selected = document.querySelector('[role="tab"][aria-selected="true"]')!;
+    expect(selected.textContent).toBe(title);
+    expect(document.getElementById(selected.getAttribute("aria-controls")!)!.hidden).toBe(false);
+  }
+  act(() => document.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click());
+  expect(document.querySelector('nav [aria-pressed="true"]')?.textContent).toBe("Chat");
 });
 
 function panel() {

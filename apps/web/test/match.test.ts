@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { currentInnings, type Ball } from "../src/match";
-import { followDemo, type MatchState } from "../src/followDemo";
+import { currentInnings, type Ball } from "../src/match/match";
+import { followDemo, type MatchState } from "../src/match/followDemo";
 import { createInitialState, createSeededRng, generateBall } from "../../server/src/simulator";
 
 function ball(seq: number, values: Partial<Ball> = {}): Ball {

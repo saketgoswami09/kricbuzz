@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { followDemo, type MatchState } from "./followDemo";
-import { MatchCentre } from "./MatchCentre";
+import { followDemo, type MatchState } from "./match/followDemo";
 import "./styles.css";
+import { MatchCentre } from "./app/MatchCentre";
 
 function App() {
   const [attempt, setAttempt] = useState(0);

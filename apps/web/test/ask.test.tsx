@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { MatchCentre } from "../src/MatchCentre";
+import { MatchCentre } from "../src/app/MatchCentre";
 
 const request = vi.fn<typeof fetch>();
 let root: Root;
@@ -17,12 +17,14 @@ beforeEach(() => {
   root = createRoot(document.body);
   act(() => root.render(<MatchCentre state={{ connection: "live", balls: [], leaderboard: [], chat: [] }}
     retry={() => {}} />));
-  const ask = [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Match panels"] button')]
-    .find(button => button.textContent === "Ask");
-  expect(ask).toBeDefined();
-  act(() => ask!.click());
+  const ask = document.querySelector<HTMLButtonElement>('main button[aria-controls="match-questions"]')!;
+  expect(ask.textContent).toBe("Ask the match");
+  expect(ask.getAttribute("aria-expanded")).toBe("false");
+  expect(document.getElementById("match-questions")!.hidden).toBe(true);
+  act(() => ask.click());
+  expect(ask.getAttribute("aria-expanded")).toBe("true");
   panel = document.querySelector<HTMLElement>('section[aria-labelledby="ask-title"]')!;
-  expect(panel.closest(".hidden")).toBeNull();
+  expect(panel.closest("[hidden]")).toBeNull();
   input = panel.querySelector("textarea")!;
   submit = panel.querySelector('button[type="submit"]')!;
 });

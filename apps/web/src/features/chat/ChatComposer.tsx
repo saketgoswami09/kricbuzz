@@ -1,6 +1,6 @@
-import { matchPath } from "./match";
+import { matchPath } from "../../match/match";
 import { useState, type FormEvent } from "react";
-import { authenticatedPost } from "./auth";
+import { authenticatedPost } from "../account/auth";
 
 const errors: Record<number, string> = {
   400: "Enter a message of 1 to 500 characters.",

@@ -2,9 +2,10 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vitest";
-import { followDemo } from "../src/followDemo";
-import { MatchCentre } from "../src/MatchCentre";
-import type { Ball } from "../src/match";
+import { followDemo } from "../src/match/followDemo";
+import { MatchCentre } from "../src/app/MatchCentre";
+import type { Ball } from "../src/match/match";
+import * as matchModel from "../src/match/match";
 
 function ball(seq: number): Ball {
   return {
@@ -87,6 +88,16 @@ it("marks new live deliveries for entrance motion without reanimating existing d
   socket.receive({ type: "commentary", seq: 1, text: "Wide down leg." });
   expect(entries[1].querySelector(".delivery-line")?.textContent).toBe("Wide down leg.");
   expect(entries[1].hasAttribute("data-arriving")).toBe(false);
+});
+
+it("does not recalculate the innings when only commentary changes", () => {
+  const calculate = vi.spyOn(matchModel, "currentInnings");
+  socket.receive({ type: "ball", ...ball(1) });
+  const callsAfterBall = calculate.mock.calls.length;
+  expect(callsAfterBall).toBeGreaterThan(0);
+  socket.receive({ type: "commentary", seq: 1, text: "Wide down leg." });
+  expect(calculate).toHaveBeenCalledTimes(callsAfterBall);
+  calculate.mockRestore();
 });
 
 it("renders a delayed line once under its own delivery even when over labels repeat", () => {
@@ -230,6 +241,18 @@ it("follows the bottom in oldest-first mode only while near it", () => {
   act(() => { viewport.dispatchEvent(new Event("scroll")); });
   expect(jumpButton()).toBeUndefined();
   expect(rows().at(-1)).toContain("#2");
+});
+
+it("returns to the live end after new balls arrive while another tab is open", () => {
+  socket.receive({ type: "ball", ...ball(1) });
+  const viewport = feed();
+  const tabs = document.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  Object.defineProperty(viewport, "scrollHeight", { get: () => viewport.closest("[hidden]") ? 0 : 900 });
+  act(() => document.querySelector<HTMLButtonElement>('section[aria-labelledby="feed-title"] button')!.click());
+  act(() => tabs[1].click());
+  socket.receive({ type: "ball", ...ball(2) });
+  act(() => tabs[0].click());
+  expect(viewport.scrollTop).toBe(900);
 });
 
 it("shows both extra runs and a counted wicket on a free hit", () => {

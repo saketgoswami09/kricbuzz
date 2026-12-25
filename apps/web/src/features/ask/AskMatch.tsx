@@ -1,4 +1,5 @@
-import { matchPath } from "./match";
+import { ChevronDown, MessageCircleQuestion } from "lucide-react";
+import { matchPath } from "../../match/match";
 import { useState } from "react";
 
 const examples = [
@@ -6,6 +7,7 @@ const examples = [
 ];
 
 export function AskMatch() {
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
@@ -41,12 +43,31 @@ export function AskMatch() {
   }
 
   return (
-    <section className="panel" aria-labelledby="ask-title">
-      <h2 id="ask-title" className="heading">Ask the match</h2>
+    <div className="max-md:mx-3">
+      <button id="ask-title" aria-expanded={open} aria-controls="match-questions"
+        className="action w-full gap-2" onClick={event => {
+          setOpen(!open);
+          const button = event.currentTarget;
+          if (!open) requestAnimationFrame(() => button.scrollIntoView?.({ block: "start" }));
+        }}>
+        <MessageCircleQuestion size={19} aria-hidden="true" />
+        Ask the match
+        <ChevronDown size={16} aria-hidden="true" className={open ? "rotate-180" : ""} />
+      </button>
+      <section id="match-questions" hidden={!open} className="panel mt-2" aria-labelledby="ask-title">
       <form className="space-y-3 p-4 text-sm" onSubmit={event => {
         event.preventDefault();
         void ask(draft);
       }}>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <p className="font-semibold text-muted sm:col-span-2">Try a question</p>
+          {examples.map(question => (
+            <button key={question} type="button" disabled={pending} onClick={() => void ask(question)}
+              className="block min-h-11 w-full text-left text-pitch rounded-lg border border-rule px-3 hover:bg-mint disabled:opacity-60">
+              {question}
+            </button>
+          ))}
+        </div>
         <label htmlFor="ask-question" className="block font-medium">Question about this innings</label>
         <textarea id="ask-question" rows={2} value={draft} readOnly={pending} onChange={event => {
           setDraft(event.target.value);
@@ -59,16 +80,8 @@ export function AskMatch() {
         {pending && <p role="status" className="text-muted">Asking…</p>}
         {feedback && <p role={feedback.error ? "alert" : "status"}
           className={feedback.error ? "notice" : "rounded-md bg-mint p-3 wrap-anywhere text-ink"}>{feedback.text}</p>}
-        <div className="border-t border-rule pt-3">
-          <p className="font-medium text-muted">Try a question</p>
-          {examples.map(question => (
-            <button key={question} type="button" disabled={pending} onClick={() => void ask(question)}
-              className="block min-h-11 w-full text-left text-pitch border-b border-rule last:border-none hover:underline disabled:opacity-60">
-              {question}
-            </button>
-          ))}
-        </div>
       </form>
-    </section>
+      </section>
+    </div>
   );
 }

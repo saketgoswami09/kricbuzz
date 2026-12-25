@@ -1,9 +1,9 @@
-import { matchPath } from "./match";
+import { matchPath } from "../../match/match";
 import { useState, type FormEvent } from "react";
-import type { predictions } from "../../server/src/schema";
-import { t20 } from "../../server/src/simulator";
-import { authenticatedPost } from "./auth";
-import type { currentInnings } from "./match";
+import type { predictions } from "../../../../server/src/schema";
+import { t20 } from "../../../../server/src/simulator";
+import { authenticatedPost } from "../account/auth";
+import type { currentInnings } from "../../match/match";
 
 type Bucket = typeof predictions.$inferSelect.bucket;
 const buckets: Bucket[] = ["0-5", "6-10", "11+"];
@@ -106,7 +106,7 @@ export function PredictionPanel({ current, signedIn, live, login }: {
   // A wide or no-ball starts the over even when the legal count is still zero.
   const over = Math.floor(current.score.legalBalls / 6) + Number(current.over.length > 0);
   return (
-    <section aria-labelledby="prediction-title" className="panel p-4">
+    <section aria-labelledby="prediction-title" className="p-4">
       {signedIn ? <FanPrediction target={{ innings: current.innings, over }} live={live} /> : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>

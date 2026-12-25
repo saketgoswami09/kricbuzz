@@ -1,5 +1,50 @@
 # Krikbuzz Live
 
+## Project brief status
+
+Reviewed against the repository on 25 December 2026. Checked items identify
+implemented functionality; they do not by themselves establish production
+availability or a guarantee under all network and failure conditions. The
+sections below retain earlier, dated-by-context verification notes.
+
+### Mandatory requirements
+
+- [x] M1: Signup, login, persistent sessions and server-enforced fan/admin roles; the simulation endpoint requires an admin.
+- [x] M2: Persist sequenced deliveries and derive runs, wickets, legal overs and run rate from the ball history. The demo simulator schedules ticks every 2.75 seconds and loops through innings.
+- [ ] M2 operational: Deploy and supervise the demo, PostgreSQL and Redis, and verify continuous operation and the three-second delivery cadence over an extended run. The simulator is a separate process and outages or slow transactions can interrupt the cadence.
+- [x] M3 implementation: Match-scoped WebSocket fan-out and ordered ball replay from the last consecutive sequence; Redis supports multiple servers.
+- [ ] M3 live evaluation: Run the 50-client, sub-second and reconnect checks against the deployed live link. The documented one- and two-server results below are loopback measurements, not internet-facing results.
+- [x] M4 backend and prediction UI: Enforce one prediction per fan and over, lock on the first delivery, and score completed overs with 10/3/0 points.
+- [x] M4 live leaderboard: Keep the initial fetch, refresh after six persisted legal deliveries in the same innings and over, and refresh on WebSocket reconnect even without new replayed balls. Suppress duplicate over refreshes and coalesce overlapping requests without publishing stale responses.
+- [x] M5 implementation: Match-scoped live chat, persistent approved messages, Redis rate limiting and moderation with a 422 rejection.
+- [ ] M5 production AI: Configure and verify the moderation provider in the deployment. Without it, or on provider failure, moderation falls back to a local word list.
+- [x] M6 implementation: Schedule commentary independently after ball commit and answer supported questions using SQL-derived facts, refusing unsupported questions. Provider output is restricted to verified phrasings, with local fallback.
+- [ ] M6 production AI: Configure and verify the provider for commentary and questions in the deployed server and simulator. Commentary is live only and can be lost on process or Redis failure; the fallback is not AI-generated.
+- [x] M7 implementation: Responsive match UI, loading/empty/error states and accessibility basics are present, with client tests.
+- [ ] M7 verification: Audit the current UI with keyboard navigation and a screen reader on mobile and desktop; address any issues found.
+
+### Good to have and bonus
+
+- [x] G1: Redis pub/sub supports two WebSocket servers; prior tests exercised two local processes and cross-server reconnects.
+- [ ] G1 production: Verify two-instance operation and recovery in the deployed environment.
+- [ ] G2: Generate an AI innings summary with three highlights when an innings ends.
+- [ ] Bonus: Wicket push notifications.
+- [ ] Bonus: Installable PWA with an offline scorecard. The existing disconnected state retains an already loaded score in memory, but is not an offline PWA.
+- [ ] Bonus: Voice input for Ask the match.
+
+### Engineering and evaluation readiness
+
+- [x] Contract and unit test suites, setup and operational documentation, migrations, and delivery test scripts exist.
+- [ ] Re-run the full integration suite with PostgreSQL and Redis available, then run the delivery and soak checks in the target environment.
+- [ ] Establish a public live link and verify deployment, monitoring, restarts, secrets and HTTPS before evaluation.
+- [ ] Prepare the walkthrough of replay, SQL-grounded AI answers and scaling bottlenecks. The supplied brief ends mid-sentence after “what breaks first at”, so its intended scale is unspecified.
+
+Current review: `npm.cmd test` passed all 117 web tests. The server suite
+reported 86 passed, 98 failed and 16 skipped because the local PostgreSQL
+connection at `127.0.0.1:54321` was refused; integration results therefore
+were not verified in this review. Earlier verification claims below describe
+previous runs, not this one.
+
 ## Demo match centre
 
 - [x] Load the demo match and its delivery history over HTTP before subscribing to live balls.
@@ -90,6 +135,17 @@ exactly once in order in both runs.
 
 Verified with PostgreSQL, Vitest and Supertest, including concurrent submissions
 and a first delivery committing while a submission waits for the match lock.
+
+## Client live leaderboard
+
+Verified with 108 focused client tests across leaderboard, match subscription,
+MatchCentre, predictions, chat, commentary and auth. Leaderboard cases cover
+initial loading, partial history, six legal deliveries, wides and no-balls,
+innings/over isolation, duplicate replay, reconnect with and without new balls,
+coalesced requests, stale successes and failures, and cleanup while pending.
+Both workspace typechecks and the production web build passed. The full suite
+was deferred until the feature batch is complete; deployed behavior was not
+evaluated in this change.
 
 ## Client predictions
 

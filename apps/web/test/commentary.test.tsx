@@ -172,7 +172,8 @@ it("resumes from the last ball and keeps received lines without fetching comment
   act(() => { window.dispatchEvent(new Event("offline")); });
   act(() => { window.dispatchEvent(new Event("online")); });
   expect(new URL(socket.url).searchParams.get("since")).toBe("1");
-  request.mockResolvedValueOnce(Response.json({ balls: [ball(2), ball(3)] }));
+  request.mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({ balls: [ball(2), ball(3)] }));
   await act(async () => { socket.onopen?.(); });
   expect(request).toHaveBeenLastCalledWith("/api/matches/demo/balls?since=1", expect.anything());
   socket.receive({ type: "commentary", seq: 1, text: "Duplicate." });
@@ -183,7 +184,7 @@ it("resumes from the last ball and keeps received lines without fetching comment
   expect(rows()[0]).toContain("Another single.");
   expect(rows()[1]).toContain("#2");
   expect(rows()[2]).toContain("One wide.");
-  expect(request).toHaveBeenCalledTimes(4);
+  expect(request).toHaveBeenCalledTimes(5);
 });
 
 function feed() {

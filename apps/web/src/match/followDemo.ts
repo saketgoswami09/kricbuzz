@@ -62,6 +62,9 @@ export function followDemo(publish: (state: MatchState) => void) {
   let match: Match | undefined;
   let connection: MatchState["connection"] = "loading";
   let leaderboard: MatchState["leaderboard"] = "loading";
+  let leaderboardVersion = 0;
+  let leaderboardPending = false;
+  const legalByOver = new Map<string, number>();
   let chat: ChatMessage[] = [];
   const cursor = () => balls.at(-1)?.seq ?? 0;
   function update(status = connection) {
@@ -69,17 +72,43 @@ export function followDemo(publish: (state: MatchState) => void) {
     publish({ matches: matchIds, match, balls, commentary, initialInnings, connection, leaderboard, chat });
   }
 
+  function refreshLeaderboard() {
+    if (signal.aborted) return;
+    leaderboardVersion++;
+    if (!leaderboardPending) void loadLeaderboard();
+  }
+
   async function loadLeaderboard() {
+    leaderboardPending = true;
+    const version = leaderboardVersion;
+    let result: MatchState["leaderboard"];
     try {
       const entries = await get<LeaderboardEntry[]>(matchPath + "/leaderboard", signal);
       const valid = Array.isArray(entries) && entries.every(entry =>
         typeof entry?.userId === "string" && typeof entry.name === "string" && Number.isFinite(entry.points)
       );
-      leaderboard = valid ? entries : "error";
+      result = valid ? entries : "error";
     } catch {
-      leaderboard = "error";
+      result = "error";
     }
-    if (!signal.aborted) update();
+    leaderboardPending = false;
+    if (signal.aborted) return;
+    // Events received during this request need a newer snapshot. Coalesce
+    // them into one trailing request and never publish the superseded result.
+    if (version !== leaderboardVersion) {
+      void loadLeaderboard();
+      return;
+    }
+    leaderboard = result;
+    update();
+  }
+
+  function completesOver(ball: Ball) {
+    if (!ball.isLegal) return false;
+    const key = `${ball.innings}:${ball.over}`;
+    const previous = legalByOver.get(key) ?? 0;
+    legalByOver.set(key, Math.min(previous + 1, 6));
+    return previous === 5;
   }
 
   function disconnect() {
@@ -119,6 +148,7 @@ export function followDemo(publish: (state: MatchState) => void) {
       : checkReplay;
 
     async function checkReplay() {
+      refreshLeaderboard();
       // The hub sends no end-of-replay marker. Check the committed high-water
       // mark without buffering frames or adding HTTP results to the feed.
       const since = cursor();
@@ -168,6 +198,7 @@ export function followDemo(publish: (state: MatchState) => void) {
       initialInnings = undefined;
       delay = 1000;
       update(cursor() >= replayThrough ? "live" : "replaying");
+      if (completesOver(frame)) refreshLeaderboard();
     };
   }
 
@@ -189,6 +220,8 @@ export function followDemo(publish: (state: MatchState) => void) {
       }
       historyEnd = history.balls.at(-1)?.seq ?? 0;
       balls = saved;
+      // Seed completion tracking without refetching already-scored history.
+      for (const ball of saved) completesOver(ball);
       initialInnings = match.lastSeq === undefined ? match.currentInnings : undefined;
       window.addEventListener("offline", pause, { signal });
       window.addEventListener("online", () => {
@@ -197,7 +230,7 @@ export function followDemo(publish: (state: MatchState) => void) {
         connect("reconnecting");
       }, { signal });
       connect("connecting");
-      void loadLeaderboard();
+      refreshLeaderboard();
     } catch {
       if (!signal.aborted) update("error");
     }

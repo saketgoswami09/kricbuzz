@@ -68,6 +68,27 @@ it("buffers the first line for a future ball without creating a row or changing 
   expect(document.body.textContent).toContain("2/0");
 });
 
+it("presents each delivery as a cricket timeline entry with its sequence and commentary", () => {
+  socket.receive({ type: "ball", ...ball(1) });
+  socket.receive({ type: "commentary", seq: 1, text: "Wide down leg." });
+  const entry = feed().querySelector(".delivery")!;
+  expect(entry.querySelector("time")?.getAttribute("datetime")).toBe(ball(1).createdAt);
+  expect(entry.textContent).toContain("#1");
+  expect(entry.textContent).toContain("Innings 1");
+  expect(entry.querySelector(".delivery-line")?.textContent).toBe("Wide down leg.");
+});
+
+it("marks new live deliveries for entrance motion without reanimating existing deliveries", () => {
+  socket.receive({ type: "ball", ...ball(1) });
+  socket.receive({ type: "ball", ...ball(2) });
+  const entries = feed().querySelectorAll("li");
+  expect(entries[0].getAttribute("data-arriving")).toBe("true");
+  expect(entries[1].hasAttribute("data-arriving")).toBe(false);
+  socket.receive({ type: "commentary", seq: 1, text: "Wide down leg." });
+  expect(entries[1].querySelector(".delivery-line")?.textContent).toBe("Wide down leg.");
+  expect(entries[1].hasAttribute("data-arriving")).toBe(false);
+});
+
 it("renders a delayed line once under its own delivery even when over labels repeat", () => {
   socket.receive({ type: "ball", ...ball(1) });
   socket.receive({ type: "ball", ...ball(2) });
@@ -217,4 +238,16 @@ it("shows both extra runs and a counted wicket on a free hit", () => {
   for (const part of ["Free hit", "Wicket", "run out", "No ball", "2 extras", "3 runs"]) {
     expect(rows()[0]).toContain(part);
   }
+});
+
+it("labels outcomes and dismissal types for distinct timeline colors", () => {
+  socket.receive({ type: "ball", ...ball(1), extrasType: "none", extrasRuns: 0, isLegal: true, runsBat: 6 });
+  socket.receive({ type: "ball", ...ball(2), isWicket: true, wicketType: "caught", freeHit: false });
+  socket.receive({ type: "ball", ...ball(3), isWicket: true, wicketType: "stumped", freeHit: false });
+  socket.receive({ type: "ball", ...ball(4), freeHit: true });
+  const entries = feed().querySelectorAll(".delivery");
+  expect(entries[3].querySelector('[data-tone="six"]')).not.toBeNull();
+  expect(entries[2].querySelector('[data-tone="wicket"][data-dismissal="caught"]')).not.toBeNull();
+  expect(entries[1].querySelector('[data-tone="wicket"][data-dismissal="stumped"]')).not.toBeNull();
+  expect(entries[0].querySelector('[data-tone="free-hit"]')?.textContent).toBe("Free hit");
 });

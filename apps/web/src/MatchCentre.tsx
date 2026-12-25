@@ -236,20 +236,25 @@ function groupOvers({ balls, commentary }: FeedState, limit: number, newest: boo
 
 function Delivery({ ball, line, featured }: { ball: Ball; line?: string; featured: boolean }) {
   const { tone, mark, text } = deliveryOutcome(ball);
+  const date = new Date(ball.createdAt);
+  const time = Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(undefined, {
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).format(date);
   return (
     <div aria-current={featured || undefined} className="delivery">
-      <div className="flex flex-col items-center gap-1 text-sm font-bold text-muted">
-        <span><span className="sr-only">Innings {ball.innings}, delivery </span>{ball.over}.{ball.ballInOver}</span>
-        <span className="badge" data-tone={tone} aria-hidden="true">{mark}</span>
-      </div>
       <div className="min-w-0 wrap-anywhere">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+        <div className="delivery-meta">
+          {time && <time dateTime={ball.createdAt}>{time}</time>}
+          <span className="delivery-chip">{ball.over}.{ball.ballInOver}</span>
+          <span className="delivery-chip">Innings {ball.innings}</span>
+          <span className="delivery-outcome" data-tone={tone} data-dismissal={tone === "wicket" ? ball.wicketType : undefined}>{mark} · {text}</span>
+          {ball.freeHit && <span className="delivery-outcome" data-tone="free-hit">Free hit</span>}
+        </div>
+        <div className="delivery-players">
           <strong>{ball.bowler} to {ball.batter}</strong>
-          <span className="font-semibold text-muted" data-tone={tone}>{text}</span>
           {ball.extrasRuns > 0 && ball.runsBat > 0 && (
             <span className="text-xs font-semibold text-warning">{count(ball.extrasRuns, "extra")}</span>
           )}
-          {ball.freeHit && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-warning">Free hit</span>}
         </div>
         {line && <p className="delivery-line">{line}</p>}
         {ball.nonStriker && <p className="mt-1 text-xs text-muted">Non-striker {ball.nonStriker}</p>}
@@ -259,8 +264,9 @@ function Delivery({ ball, line, featured }: { ball: Ball; line?: string; feature
   );
 }
 
-function CommentaryOver({ group, active, commentary, latest }: {
+function CommentaryOver({ group, active, commentary, latest, previousSeq, newest }: {
   group: Over; active: boolean; commentary: FeedState["commentary"]; latest?: Ball;
+  previousSeq: number; newest: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { innings, over, deliveries } = group;
@@ -286,7 +292,7 @@ function CommentaryOver({ group, active, commentary, latest }: {
       {active || open ? (
         <ol className="divide-y divide-rule">
           {deliveries.map(ball => (
-            <li key={ball.seq}>
+            <li key={ball.seq} data-arriving={ball.seq > previousSeq || undefined} data-order={newest ? "newest" : "oldest"}>
               <Delivery ball={ball} line={commentary?.get(ball.seq)} featured={ball.seq === latest?.seq} />
             </li>
           ))}
@@ -300,7 +306,7 @@ function CommentaryOver({ group, active, commentary, latest }: {
 
 const pageSize = 6;
 
-function BallFeed(live: FeedState) {
+function BallFeed({ connection, ...live }: FeedState & Pick<MatchState, "connection">) {
   const [newest, setNewest] = useState(true);
   const [limit, setLimit] = useState(pageSize);
   const viewport = useRef<HTMLDivElement>(null);
@@ -308,6 +314,7 @@ function BallFeed(live: FeedState) {
   // lines and automatic over collapses cannot move the reader's position.
   const [paused, setPaused] = useState<FeedState>();
   const { balls, commentary } = paused ?? live;
+  const previousSeq = useRef(balls.at(-1)?.seq ?? 0);
   const unseen = paused && (balls.length !== live.balls.length || commentary !== live.commentary);
   const { groups, hasEarlier, latest } = groupOvers(paused ?? live, limit, newest);
   const last = balls.at(-1);
@@ -318,13 +325,18 @@ function BallFeed(live: FeedState) {
     if (!paused && element) element.scrollTop = newest ? 0 : element.scrollHeight;
   }, [balls, commentary, newest, paused]);
 
+  useLayoutEffect(() => {
+    previousSeq.current = Math.max(previousSeq.current, balls.at(-1)?.seq ?? 0);
+  }, [balls]);
+
   const earlier = hasEarlier && (
     <button className="quiet w-full" onClick={() => setLimit(limit + pageSize)}>Show earlier overs</button>
   );
   return (
-    <section aria-labelledby="feed-title" className="panel">
-      <div className="heading">
+    <section aria-labelledby="feed-title" className="panel commentary-panel">
+      <div className="heading commentary-heading">
         <h2 id="feed-title">Live commentary</h2>
+        <span className="commentary-connection">{connection === "live" ? "Real-time" : labels[connection]}</span>
         {last && <button className="min-h-11 text-sm font-semibold text-muted hover:text-pitch"
           onClick={() => { setPaused(undefined); setNewest(!newest); }}>
           <span aria-hidden="true">{newest ? "↓" : "↑"} </span>{newest ? "Newest first" : "Oldest first"}
@@ -346,7 +358,8 @@ function BallFeed(live: FeedState) {
                   {inningsLabel(group.innings)}
                 </h3>
               )}
-              <CommentaryOver group={group} active={group === active} commentary={commentary} latest={latest} />
+              <CommentaryOver group={group} active={group === active} commentary={commentary} latest={latest}
+                previousSeq={previousSeq.current} newest={newest} />
             </div>
           ))}
           {newest && earlier}
@@ -477,7 +490,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                 )}
                 <div className="mt-2 grid items-start gap-2 md:mt-5 md:grid-cols-[minmax(0,1fr)_minmax(320px,36%)] md:gap-5">
                   <div className={visibility("Live")}>
-                    <BallFeed balls={state.balls} commentary={state.commentary} />
+                    <BallFeed balls={state.balls} commentary={state.commentary} connection={connection} />
                   </div>
                   <div className="space-y-2 md:space-y-4">
                     <div className={visibility("Predict") + " space-y-2 md:space-y-4"}>

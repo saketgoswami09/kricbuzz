@@ -1,10 +1,11 @@
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
-import { useRef, useState, type ComponentProps } from "react";
+import { Fragment, useRef, useState, type ComponentProps } from "react";
 import placeholder from "../../assets/player-placeholder.svg";
 import { ScoreCard, SplitBar } from "./ScoreCard";
+import { sampleFixtures, type SampleFixture } from "./sampleFixtures";
 import "./matchCards.css";
 
-function Flag({ team }: { team: "IND" | "AUS" | "SL" | "ENG" }) {
+function Flag({ team }: { team: SampleFixture["teams"][number] }) {
   return <svg viewBox="0 0 30 20" width="26" height="17" className="rounded-[2px]" aria-hidden="true">
     {team === "IND" && <>
       <path fill="#ff9700" d="M0 0h30v7H0z" />
@@ -33,76 +34,88 @@ function Flag({ team }: { team: "IND" | "AUS" | "SL" | "ENG" }) {
   </svg>;
 }
 
-function SampleCard({ upcoming }: { upcoming: boolean }) {
-  return <article className="fixture-card">
-    <h2>{upcoming ? "1st T20 · India’s tour of Australia" : "1st ODI · Sri Lanka’s tour of England"}</h2>
+function SampleCard({ fixture }: { fixture: SampleFixture }) {
+  const { teams, title, venue } = fixture;
+  const upcoming = fixture.kind === "upcoming";
+  return <>
+    <h2>{title}</h2>
     <div className="fixture-meta">
-      <MapPin size={14} aria-hidden="true" />{upcoming ? "Bangalore" : "Kennington Oval"}
+      <MapPin size={14} aria-hidden="true" />{venue}
       <span className="sample-label">{upcoming ? "Sample fixture" : "Sample result"}</span>
     </div>
     {upcoming ? <>
       <div className="fixture-teams scheduled">
-        <Flag team="IND" /><span>IND</span>
-        <Flag team="AUS" /><span>AUS</span>
-        <p>27th February<br />9:30 AM IST</p>
+        <Flag team={teams[0]} /><span>{teams[0]}</span>
+        <Flag team={teams[1]} /><span>{teams[1]}</span>
+        <p>{fixture.date}<br />{fixture.time}</p>
       </div>
-      <p className="fixture-summary">6 hrs 59 min for toss</p>
-      <SplitBar labels={["IND", "DRAW", "AUS"]} values={[60, 10, 30]} description="Sample forecast" />
+      <p className="fixture-summary">Upcoming</p>
+      <SplitBar labels={[teams[0], "TIE", teams[1]]} values={fixture.forecast} description="Sample forecast" />
     </> : <>
       <div className="fixture-teams">
-        <Flag team="SL" /><span>SL</span><strong>250/8</strong><span>(50)</span>
-        <Flag team="ENG" /><span>ENG</span><strong>254/5</strong><span>(48.1)</span>
+        {teams.map((team, i) => <Fragment key={team}>
+          <Flag team={team} /><span>{team}</span>
+          <strong>{fixture.scores[i]}</strong><span>({fixture.overs[i]})</span>
+        </Fragment>)}
       </div>
-      <p className="fixture-summary">England won the match</p>
+      <p className="fixture-summary">{fixture.winner} won the match</p>
       <div className="fixture-award">
         <img src={placeholder} alt="" width="40" height="40" />
-        <p><strong>Ben Stokes</strong><br />Man of the Match</p>
-        <p className="ml-auto text-right"><strong>5/37</strong><br />(7.3)</p>
+        <p><strong>{fixture.player}</strong><br />Player of the Match</p>
+        <p className="ml-auto text-right"><strong>{fixture.figures}</strong><br />{fixture.balls}</p>
       </div>
     </>}
-  </article>;
+  </>;
 }
 
 export function MatchCarousel(props: ComponentProps<typeof ScoreCard>) {
-  const [selected, setSelected] = useState(1);
-  const start = useRef<{ x: number; y: number } | null>(null);
-  const cards = [
-    <SampleCard key="upcoming" upcoming />,
-    <ScoreCard key="current" {...props} />,
-    <SampleCard key="result" upcoming={false} />
-  ];
-  const move = (delta: number) => setSelected(i => (i + delta + cards.length) % cards.length);
+  return <section className="match-carousel" aria-label="Match cards">
+    <ScoreCard {...props} />
+    <FixtureCarousel />
+  </section>;
+}
 
-  return <section className="match-carousel" aria-label="Match cards" aria-roledescription="carousel"
+function FixtureCarousel() {
+  const [first, setFirst] = useState(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const total = sampleFixtures.length;
+  const move = (delta: number) => setFirst(i => (i + delta + total) % total);
+
+  return <section className="sample-carousel" aria-label="Sample matches" aria-roledescription="carousel"
     onKeyDown={event => {
       if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
       event.preventDefault();
       move(event.key === "ArrowRight" ? 1 : -1);
-    }}
-    onTouchStart={({ touches }) => {
-      start.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
-    }}
-    onTouchEnd={({ changedTouches }) => {
-      if (!start.current) return;
-      const dx = changedTouches[0].clientX - start.current.x;
-      const dy = changedTouches[0].clientY - start.current.y;
-      if (Math.abs(dx) > Math.max(45, Math.abs(dy))) move(dx < 0 ? 1 : -1);
-      start.current = null;
     }}>
     <button className="fixture-arrow" aria-label="Previous match" onClick={() => move(-1)}>
-      <ChevronLeft strokeWidth={3.5} />
+      <ChevronLeft strokeWidth={3} />
     </button>
-    <div className="fixture-track">
-      {[-1, 0, 1].map(offset => {
-        const card = cards[(selected + offset + cards.length) % cards.length];
-        return <div key={card.key} className="fixture-slide" aria-current={offset === 0 || undefined}>
-          {card}
-        </div>;
+    <div className="fixture-track"
+      onTouchStart={({ touches }) => {
+        start.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+      }}
+      onTouchCancel={() => { start.current = null; }}
+      onTouchEnd={({ changedTouches }) => {
+        if (!start.current) return;
+        const dx = changedTouches[0].clientX - start.current.x;
+        const dy = changedTouches[0].clientY - start.current.y;
+        if (Math.abs(dx) > Math.max(40, Math.abs(dy))) move(dx < 0 ? 1 : -1);
+        start.current = null;
+      }}>
+      {/* Keep one neighbour on each side for continuous movement across the ends. */}
+      {[-1, 0, 1, 2].map(offset => {
+        const index = (first + offset + total) % total;
+        return <article key={index} className="fixture-card" data-offset={offset}
+          aria-hidden={offset < 0 || offset > 1 || undefined}>
+          <SampleCard fixture={sampleFixtures[index]} />
+        </article>;
       })}
     </div>
     <button className="fixture-arrow" aria-label="Next match" onClick={() => move(1)}>
-      <ChevronRight strokeWidth={3.5} />
+      <ChevronRight strokeWidth={3} />
     </button>
-    <span className="sr-only" aria-live="polite">Match {selected + 1} of {cards.length}</span>
+    <span className="sr-only" aria-live="polite" aria-atomic="true">
+      {first + 1} of {total} · {sampleFixtures[first].title}
+    </span>
   </section>;
 }

@@ -1,66 +1,141 @@
-@reference "../../styles.css";
-
-@layer components {
-  .commentary-overs {
-    height: clamp(17rem, 42dvh, 32rem);
-    overflow-y: auto;
-    overflow-anchor: none;
-    outline-offset: -3px;
-    scrollbar-width: none;
-  }
-  .commentary-overs::-webkit-scrollbar { display: none; }
-  @media (width < 48rem) {
-    .commentary-panel { margin-inline: 10px 15px; }
-    .commentary-overs { height: min(52dvh, 26rem); }
-  }
-  .commentary-panel { overflow: hidden; border: 2px solid #151a1d; border-radius: 18px; box-shadow: 5px 5px 0 #151a1d; }
-  .commentary-heading { min-height: 78px; gap: 10px; padding: 14px 20px; background: #b4e2fa; border-bottom: 2px solid #151a1d; flex-wrap: wrap; }
-  .commentary-heading h2 { font-size: 1.35rem; font-weight: 800; color: #10161b; margin-right: auto; }
-  .commentary-connection { border: 1.5px solid #151a1d; border-radius: 8px; background: white; padding: 4px 10px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
-  .commentary-heading button { min-height: 36px; color: #263a45; }
-  .over-heading {
-    @apply flex min-h-11 w-full items-center gap-3 px-4 text-sm font-bold focus-visible:-outline-offset-4;
-  }
-  .delivery {
-    position: relative;
-    margin-left: 25px;
-    padding: 20px 18px 20px 22px;
-    border-left: 2px solid #dedfe1;
-  }
-  .delivery::before { content: ""; position: absolute; top: 26px; left: -6px; width: 10px; height: 10px; border: 1.5px solid #151a1d; border-radius: 50%; background: #ffe16a; }
-  .delivery-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #737980; font-size: .8rem; }
-  .delivery-meta time { font-family: ui-monospace, monospace; }
-  .delivery-chip { border: 1px solid #dedfe1; border-radius: 999px; background: #f1f2f4; padding: 4px 9px; color: #454b53; font-weight: 600; white-space: nowrap; }
-  .delivery-outcome { border: 1px solid #cbd5d1; border-radius: 999px; background: #edf3ef; padding: 4px 9px; color: #244236 !important; font-size: .75rem; font-weight: 700; }
-  .delivery-outcome[data-tone="dot"] { background: #f0f1f3; border-color: #d6d9de; color: #414a54 !important; }
-  .delivery-outcome[data-tone="run"] { background: #d9f3e3; border-color: #a4d8b8; color: #125c32 !important; }
-  .delivery-outcome[data-tone="four"] { background: #dceeff; border-color: #a7cff4; color: #12528b !important; }
-  .delivery-outcome[data-tone="six"] { background: #ffec93; border-color: #e3c354; color: #5d4400 !important; }
-  .delivery-outcome[data-tone="extra"] { background: #ffead5; border-color: #f2bf87; color: #844108 !important; }
-  .delivery-outcome[data-tone="free-hit"] { background: #ede1ff; border-color: #ceb1f2; color: #5b2590 !important; }
-  .delivery-outcome[data-tone="wicket"] { background: #fee1e1; border-color: #e9a2a2; color: #a01823 !important; }
-  .delivery-outcome[data-dismissal="caught"] { background: #fbd6dc; border-color: #e394a4; color: #9a1737 !important; }
-  .delivery-outcome[data-dismissal="stumped"] { background: #f7dce9; border-color: #dba6bf; color: #8a2455 !important; }
-  .delivery-outcome[data-dismissal="run_out"] { background: #fce3d6; border-color: #e8ae95; color: #9d361a !important; }
-  .delivery-players { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 9px; font-size: .875rem; color: #171b20; }
-  .delivery-line { margin-top: 10px; border: 1px solid #dadde0; border-radius: 0 15px 15px 15px; background: #f4f5f6; padding: 15px; color: #171b20; font-size: 1rem; line-height: 1.5; font-weight: 600; }
+.commentary-panel {
+  overflow: hidden;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  box-shadow: none;
 }
-
+.commentary-heading, .commentary-tools, .commentary-tools button,
+.commentary-connection, .over-heading {
+  display: flex;
+  align-items: center;
+}
+.commentary-heading {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--color-rule);
+  background: white;
+}
+.commentary-heading h2 { font-size: 16px; line-height: 1.25; }
+.commentary-connection {
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  color: var(--color-warning);
+  background: #ffecd4;
+  font-size: 12px;
+  font-weight: 600;
+}
+.commentary-connection[data-live="true"] { color: #006531; background: #eaf9ef; }
+.commentary-connection::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.commentary-tools { margin-left: auto; gap: 4px; }
+.commentary-tools button {
+  justify-content: center;
+  gap: 5px;
+  padding: 0 10px;
+  min-height: 44px;
+  border-radius: 6px;
+  color: #515957;
+  font-size: 13px;
+  font-weight: 600;
+}
+.commentary-tools button:hover, .commentary-tools button[aria-pressed="true"] {
+  color: var(--color-pitch);
+  background: var(--color-mint);
+}
+.commentary-tools button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px #95d6ad; }
+.commentary-overs {
+  height: clamp(18rem, 48dvh, 34rem);
+  overflow-y: auto;
+  overflow-anchor: none;
+  outline-offset: -3px;
+  scrollbar-width: thin;
+  scrollbar-color: #bdc9c3 transparent;
+}
+.innings-heading {
+  padding: 6px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-muted);
+  background: var(--color-canvas);
+}
+.over-heading {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-rule);
+  font-size: 14px;
+  font-weight: 600;
+  outline-offset: -3px;
+}
+.current-over { min-height: 36px; color: var(--color-pitch); }
+.delivery {
+  display: grid;
+  grid-template-columns: 40px 24px minmax(0, 1fr) minmax(90px, 16%) 88px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #101010;
+}
+.delivery[aria-current="true"] {
+  background: #f4fbf6;
+  box-shadow: inset 3px 0 var(--color-grass);
+}
+.delivery-number { font-weight: 600; }
+.delivery-copy { overflow-wrap: anywhere; }
+.delivery-copy strong { font-weight: 600; }
+.delivery-line { color: #424b47; }
+.delivery-partner, .delivery time { font-size: 12px; color: var(--color-muted); }
+.delivery-partner { display: block; }
+.delivery time { text-align: right; }
+.delivery-event {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #505050;
+  overflow-wrap: anywhere;
+}
+.delivery-event [data-tone="free-hit"], .delivery-event [data-tone="extra"] {
+  background: #ffecd4;
+  color: #703a12;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+@media (width < 48rem) {
+  .commentary-panel { margin-inline: 12px; }
+  .commentary-heading { padding: 10px 12px 4px; gap: 4px 8px; }
+  .commentary-tools { width: 100%; justify-content: space-between; }
+  .commentary-tools button { padding: 0 5px; font-size: 12px; }
+  .delivery {
+    grid-template-columns: 36px 24px minmax(0, 1fr) auto;
+    gap: 5px 8px;
+    padding: 10px 12px;
+  }
+  .delivery-copy { grid-column: 1 / -1; grid-row: 2; }
+  .delivery-event { font-size: 12px; }
+  .delivery time { font-size: 11px; }
+}
+@media (width < 24rem) {
+  .commentary-tools button { padding: 0 2px; gap: 3px; }
+  .delivery time { grid-column: 4; }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .commentary-overs li[data-arriving="true"] { animation: commentary-appear 300ms ease-out both; }
-  .commentary-overs li[data-arriving="true"][data-order="newest"] {
-    display: grid;
-    animation: commentary-expand 300ms ease-out both;
-  }
-  .commentary-overs li[data-arriving="true"][data-order="newest"] > .delivery { min-height: 0; overflow: hidden; }
-  .delivery-line { animation: commentary-appear 260ms ease-out both; }
-  @keyframes commentary-expand {
-    from { grid-template-rows: 0fr; opacity: 0; }
-    to { grid-template-rows: 1fr; opacity: 1; }
-  }
+  .commentary-overs li[data-arriving="true"] { animation: commentary-appear 180ms ease-out; }
   @keyframes commentary-appear {
-    from { opacity: 0; transform: translateY(5px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 }
 

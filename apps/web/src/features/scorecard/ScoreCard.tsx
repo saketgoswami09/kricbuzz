@@ -40,6 +40,12 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
   const dots = recent.filter(item => item.tone === "dot").length;
   const scoring = recent.length - dots - wickets;
 
+  const rates = [
+    { label: "Target", value: target },
+    { label: "CRR", value: runRate.toFixed(2) },
+    { label: "RRR", value: result ? null : requiredRunRate?.toFixed(2) }
+  ];
+
   let summary = count(ballsRemaining, "ball") + " remaining";
   if (result?.type === "win") {
     summary = result.winner + " · Won by " + ("runs" in result ? count(result.runs, "run") : count(result.wickets, "wicket"));
@@ -49,22 +55,21 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
     summary = `Need ${count(runsNeeded, "run")} in ${count(ballsRemaining, "ball")}`;
   }
 
-  return <section className="fixture-card" aria-labelledby="match-title">
-    <h1 id="match-title">T20 · {matchName(matchId)}</h1>
-    <div className="fixture-meta">
-      <span role="status" className="status" data-state={state.connection}>
-        <span className={state.connection === "live" ? "motion-safe:animate-pulse" : ""} />
-        {labels[state.connection]}
-      </span>
-      <span className="fixture-innings">{inningsLabel(shownInnings)}</span>
-      {recent.length > 0 && <span>· Last {count(recent.length, "ball")}</span>}
-      <button className="fixture-info" aria-label="Match details" aria-expanded={expanded}
-        title={expanded ? "Show scores" : "Show rates and recent balls"}
-        aria-controls="delivery-details" onClick={() => setExpanded(!expanded)}>
-        {expanded ? <X size={17} /> : <Info size={16} />}
-      </button>
-    </div>
-    {!expanded && <>
+  return <>
+    <section className="fixture-card pinned-match" aria-current="true" aria-labelledby="match-title">
+      <h1 id="match-title">T20 · {matchName(matchId)}</h1>
+      <div className="fixture-meta">
+        <span role="status" className="status" data-state={state.connection}>
+          <span className={state.connection === "live" ? "motion-safe:animate-pulse" : ""} />
+          {labels[state.connection]}
+        </span>
+        <span className="fixture-innings">{inningsLabel(shownInnings)}</span>
+        <button className="fixture-info" aria-label="Match details" aria-expanded={expanded}
+          title={expanded ? "Hide recent balls" : "Show recent balls and commentary"}
+          aria-controls="delivery-details" onClick={() => setExpanded(!expanded)}>
+          {expanded ? <X size={17} /> : <Info size={16} />}
+        </button>
+      </div>
       <div className="fixture-teams live-teams">
         {inningsScores.map(side => {
           const active = side.innings === shownInnings;
@@ -81,20 +86,24 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
         })}
       </div>
       <p className="fixture-summary">{summary}</p>
+      <dl className="fixture-rates">
+        {rates.map(({ label, value }) => <div key={label} role="group" aria-label={label + " " + (value ?? "unavailable")}>
+          <dt>{label}</dt>
+          <dd>{value ?? "–"}</dd>
+        </div>)}
+      </dl>
+    </section>
+    <div hidden={!expanded} id="delivery-details" className="fixture-details text-sm">
+      <div>
+        <p className="mb-1 font-semibold">{recent.length ? "Last " + count(recent.length, "ball") : "Recent balls"}</p>
+        <ol className="flex flex-wrap gap-1.5" aria-label="Recent balls">
+          {recent.map(({ ball, tone, text, mark }) =>
+            <li key={ball.seq} aria-label={inningsLabel(ball.innings) + ", " + text}
+              className="badge size-6 text-xs" data-tone={tone}>{mark}</li>)}
+        </ol>
+      </div>
       <SplitBar labels={["Scoring", "Dots", "Wickets"]} values={[scoring, dots, wickets]}
         description={`${scoring} scoring, ${count(dots, "dot")}, ${count(wickets, "wicket")}`} />
-    </>}
-    <div hidden={!expanded} id="delivery-details" className="mt-2 space-y-2 text-sm">
-      <div className="flex flex-wrap justify-between gap-1 font-semibold">
-        {target !== null && <span>Target {target}</span>}
-        <span>CRR {runRate.toFixed(2)}</span>
-        {requiredRunRate !== null && !result && <span>RRR {requiredRunRate.toFixed(2)}</span>}
-      </div>
-      <ol className="flex flex-wrap gap-1.5" aria-label="Recent balls">
-        {recent.map(({ ball, tone, text, mark }) =>
-          <li key={ball.seq} aria-label={inningsLabel(ball.innings) + ", " + text}
-            className="badge size-6 text-xs" data-tone={tone}>{mark}</li>)}
-      </ol>
       <div aria-live="polite" aria-label="Latest ball" className="wrap-anywhere leading-snug">
         {last ? <>
           <strong>{last.ball.over}.{last.ball.ballInOver} · {last.text}</strong>
@@ -102,5 +111,5 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
         </> : "Waiting for the first ball…"}
       </div>
     </div>
-  </section>;
+  </>;
 }

@@ -1,32 +1,34 @@
 import type { Ball } from "../../match/match";
 import { count, deliveryOutcome } from "../../match/presentation";
 
+const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
 export function Delivery({ ball, line, featured }: { ball: Ball; line?: string; featured: boolean }) {
   const { tone, mark, text } = deliveryOutcome(ball);
   const date = new Date(ball.createdAt);
-  const time = Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit", minute: "2-digit", second: "2-digit"
-  }).format(date);
+  const players = `${ball.bowler} to ${ball.batter}`;
+  const repeatsPlayers = line?.startsWith(players + ",");
+  const description = repeatsPlayers ? line?.slice(players.length) : line;
   return (
     <div aria-current={featured || undefined} className="delivery">
-      <div className="min-w-0 wrap-anywhere">
-        <div className="delivery-meta">
-          {time && <time dateTime={ball.createdAt}>{time}</time>}
-          <span className="delivery-chip">{ball.over}.{ball.ballInOver}</span>
-          <span className="delivery-chip">Innings {ball.innings}</span>
-          <span className="delivery-outcome" data-tone={tone} data-dismissal={tone === "wicket" ? ball.wicketType : undefined}>{mark} · {text}</span>
-          {ball.freeHit && <span className="delivery-outcome" data-tone="free-hit">Free hit</span>}
-        </div>
-        <div className="delivery-players">
-          <strong>{ball.bowler} to {ball.batter}</strong>
-          {ball.extrasRuns > 0 && ball.runsBat > 0 && (
-            <span className="text-xs font-semibold text-warning">{count(ball.extrasRuns, "extra")}</span>
-          )}
-        </div>
-        {line && <p className="delivery-line">{line}</p>}
-        {ball.nonStriker && <p className="mt-1 text-xs text-muted">Non-striker {ball.nonStriker}</p>}
-        <span className="sr-only">#{ball.seq}</span>
+      <span className="delivery-number">{ball.over}.{ball.ballInOver}</span>
+      <span className="badge size-6 text-xs" data-tone={tone}
+        data-dismissal={tone === "wicket" ? ball.wicketType : undefined} aria-hidden="true">{mark}</span>
+      <div className="delivery-copy">
+        <strong>{players}</strong>
+        {description && <>
+          {!repeatsPlayers && " · "}
+          <span className="delivery-line">{description}</span>
+        </>}
+        {ball.nonStriker && <span className="delivery-partner">Non-striker {ball.nonStriker}</span>}
       </div>
+      <div className="delivery-event">
+        <span data-tone={tone}>{text}</span>
+        {ball.freeHit && <span data-tone="free-hit">Free hit</span>}
+        {ball.extrasRuns > 0 && ball.runsBat > 0 && <span>{count(ball.extrasRuns, "extra")}</span>}
+      </div>
+      {!Number.isNaN(date.getTime()) && <time dateTime={ball.createdAt}>{clock.format(date)}</time>}
+      <span className="sr-only"> Innings {ball.innings} · <span>#{ball.seq}</span></span>
     </div>
   );
 }

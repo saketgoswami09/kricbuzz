@@ -3,24 +3,24 @@ import { ChevronDown } from "lucide-react";
 import { computeScore, type Ball } from "../../match/match";
 import { count, inningsLabel } from "../../match/presentation";
 import { Delivery } from "./Delivery";
-import type { FeedState, Over } from "./groupOvers";
+import { isHighlight, type FeedState, type Over } from "./groupOvers";
 
-export function CommentaryOver({ group, active, commentary, latest, previousSeq, newest }: {
+export function CommentaryOver({ group, active, commentary, latest, previousSeq, highlights }: {
   group: Over; active: boolean; commentary: FeedState["commentary"]; latest?: Ball;
-  previousSeq: number; newest: boolean;
+  previousSeq: number; highlights: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const { innings, over, deliveries } = group;
   const { runs, wickets } = computeScore(deliveries);
   const summary = <>
     <span>Over {over + 1}</span>
-    <span className="ml-auto text-xs font-medium">
+    <span className="ml-auto text-xs font-semibold text-muted">
       {count(runs, "run")}{wickets > 0 && <strong className="text-danger"> · {count(wickets, "wicket")}</strong>}
     </span>
   </>;
   return (
-    <div className="border-b border-rule">
-      {active ? <h4 className="over-heading text-pitch">{summary}</h4> : (
+    <div>
+      {active ? <h4 className="over-heading current-over">{summary}</h4> : (
         <h4>
           <button className="over-heading hover:bg-mint" aria-expanded={open} onClick={() => setOpen(!open)}>
             <span className="sr-only">{inningsLabel(innings)}, </span>{summary}
@@ -30,8 +30,8 @@ export function CommentaryOver({ group, active, commentary, latest, previousSeq,
       )}
       {active || open ? (
         <ol className="divide-y divide-rule">
-          {deliveries.map(ball => (
-            <li key={ball.seq} data-arriving={ball.seq > previousSeq || undefined} data-order={newest ? "newest" : "oldest"}>
+          {(highlights ? deliveries.filter(isHighlight) : deliveries).map(ball => (
+            <li key={ball.seq} data-arriving={ball.seq > previousSeq || undefined}>
               <Delivery ball={ball} line={commentary?.get(ball.seq)} featured={ball.seq === latest?.seq} />
             </li>
           ))}

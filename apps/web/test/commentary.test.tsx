@@ -69,6 +69,39 @@ it("buffers the first line for a future ball without creating a row or changing 
   expect(document.body.textContent).toContain("2/0");
 });
 
+it("shows the players once when the commentary already names them", () => {
+  socket.receive({ type: "ball", ...ball(1) });
+  socket.receive({ type: "commentary", seq: 1, text: "Bowler to Batter, wide, 1 run." });
+  expect(rows()[0].match(/Bowler to Batter/g)).toHaveLength(1);
+  expect(rows()[0]).toContain("Bowler to Batter, wide, 1 run.");
+});
+
+it("filters to boundaries and wickets without changing the over total", () => {
+  socket.receive({ type: "ball", ...ball(1) });
+  socket.receive({ type: "ball", ...ball(2), runsBat: 4 });
+  socket.receive({ type: "ball", ...ball(3), runsBat: 0, isWicket: true, wicketType: "bowled" });
+  const highlights = document.querySelector<HTMLButtonElement>('button[aria-label="Highlights"]')!;
+  act(() => highlights.click());
+  expect(rows().map(row => row.match(/#\d+/)?.[0])).toEqual(["#3", "#2"]);
+  expect(feed().textContent).toContain("5 runs");
+  socket.receive({ type: "ball", ...ball(4) });
+  expect(rows()).toHaveLength(2);
+  act(() => highlights.click());
+  expect(rows()).toHaveLength(4);
+});
+
+it("holds the feed at the live edge when manually paused until resumed", () => {
+  socket.receive({ type: "ball", ...ball(1) });
+  const pause = document.querySelector<HTMLButtonElement>('button[aria-label="Pause commentary"]')!;
+  act(() => pause.click());
+  socket.receive({ type: "ball", ...ball(2) });
+  act(() => { feed().dispatchEvent(new Event("scroll")); });
+  expect(rows()).toHaveLength(1);
+  act(() => jumpButton()!.click());
+  expect(rows()).toHaveLength(2);
+  expect(pause.getAttribute("aria-label")).toBe("Pause commentary");
+});
+
 it("presents each delivery as a cricket timeline entry with its sequence and commentary", () => {
   socket.receive({ type: "ball", ...ball(1) });
   socket.receive({ type: "commentary", seq: 1, text: "Wide down leg." });

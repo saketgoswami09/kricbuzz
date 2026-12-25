@@ -112,9 +112,9 @@ describe("demo match subscription", () => {
     return Socket.instances[0];
   }
 
-  it("retains match identifiers without caching their scores", async () => {
+  it("retains the selected match for the live centre", async () => {
     await start([]);
-    expect(state.matches).toEqual(["demo"]);
+    expect(state.match?.id).toBe("demo");
   });
 
   it("exposes a known initial history gap as replaying until the missing balls arrive", async () => {

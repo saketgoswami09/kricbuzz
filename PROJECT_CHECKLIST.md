@@ -1,10 +1,20 @@
 # Krikbuzz Live
 
+## Live navigation, typography and photography
+
+- [x] Open the match centre directly on Live. Remove the Matches tab, match list page and unused list of match IDs from client state. The client still reads `GET /api/matches` to select the requested match.
+- [x] Show Live as the only desktop header section. Keep Live, Chat, Ranks and Scorecard in mobile navigation and the four match detail tabs on desktop.
+- [x] Keep the live score above the six sample fixtures and results. Fans can expand the sample carousel and browse with arrows, keyboard or swipes.
+- [x] Serve Inter locally for commentary and controls, and Barlow Condensed for match titles, scores and story headlines. Use tabular numerals for changing scores.
+- [x] Use four supplied JPEGs for the editorial cards. Match images by filename in [the image folder](apps/web/src/assets/images/README.md), with SVG fallbacks for missing artwork, player portraits and team crests.
+- [x] Verify the latest web changes with `npm.cmd test --workspace @krikbuzz/web` (137 tests across 13 files) and `npm.cmd run build --workspace @krikbuzz/web` (TypeScript and Vite). The build includes both fonts and all four photos.
+- [ ] Review the updated typography, photo crops and navigation in a browser at 320px, 375px and 1440px. Check for clipped text and horizontal overflow.
+
 ## Below-match about and sample editorial
 
 - [x] Add the second-reference layout below the match panels and Ask: a lead story, smaller editorial features, an About Krikbuzz Live section and a cricket sidebar.
 - [x] Use India and Australia throughout the new mock stories and fixtures, with explicit sample labels and no fabricated live scores, results or dates. The actual demo match keeps its recorded teams and data.
-- [x] Provide four complete local sample articles in accessible native dialogs, reusing the existing cricket illustrations.
+- [x] Provide four complete local sample articles in accessible native dialogs. The cards use the supplied photos with cricket illustrations as fallbacks.
 - [x] Connect the community and prediction prompts to the existing login/chat and leaderboard/prediction flows.
 - [x] Verify layouts at 320px, 375px and 1440px without horizontal page overflow. Verify article keyboard opening, Escape and focus return, a scrollable narrow-screen dialog, login focus return and prediction navigation.
 
@@ -85,11 +95,10 @@ sections below retain earlier, dated-by-context verification notes.
 - [ ] Establish a public live link and verify deployment, monitoring, restarts, secrets and HTTPS before evaluation.
 - [ ] Prepare the walkthrough of replay, SQL-grounded AI answers and scaling bottlenecks. The supplied brief ends mid-sentence after “what breaks first at”, so its intended scale is unspecified.
 
-Current review: `npm.cmd test` passed all 117 web tests. The server suite
-reported 86 passed, 98 failed and 16 skipped because the local PostgreSQL
-connection at `127.0.0.1:54321` was refused; integration results therefore
-were not verified in this review. Earlier verification claims below describe
-previous runs, not this one.
+The latest web run passed all 137 tests and the production build. The earlier
+full workspace run reported 86 server tests passed, 98 failed and 16 skipped
+when PostgreSQL refused connections at `127.0.0.1:54321`. Server integration
+verification remains open.
 
 ## Demo match centre
 
@@ -312,12 +321,13 @@ duplicate ball notifications, match isolation and reconnect recovery.
 
 ## Client live commentary
 
-- [x] Show the first valid live line beneath its matching delivery by sequence number, including when over labels repeat.
+- [x] Match the first valid live line to its delivery by sequence number, including when over labels repeat. Show the players and commentary together without repeating the player names.
 - [x] Buffer early commentary until its ball arrives and keep received lines across reconnects. Only balls advance the replay cursor.
 - [x] Keep feed ordering, scores and chat independent of commentary.
 - [x] Group deliveries by innings and over, with the active over open and earlier overs expandable.
 - [x] Highlight the latest matched server line across over changes and show free hits, extras and counted wickets.
 - [x] Preserve the reading position away from the live end and offer New commentary in both sort orders.
+- [x] Let fans pause and resume manually, see how many deliveries arrived while paused and filter to boundaries and wickets while retaining full over totals.
 
 Verified with Vitest and jsdom using both arrival orders, duplicate and invalid
 lines, feed sorting, interleaved chat and a reconnect with a buffered line.

@@ -7,7 +7,6 @@ import { Brand } from "../components/Brand";
 import { Navigation, type View } from "../components/Navigation";
 import { BallFeed } from "../features/commentary/BallFeed";
 import { LiveChat } from "../features/chat/LiveChat";
-import { MatchList } from "../features/matches/MatchList";
 import { Leaderboard } from "../features/predictions/Leaderboard";
 import { MatchCarousel } from "../features/scorecard/MatchCarousel";
 import { BattingCard } from "../features/scorecard/BattingCard";
@@ -37,7 +36,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
   const tab = (Object.keys(panelViews) as MatchTab[]).find(name => panelViews[name] === view) ?? "Live commentary";
   function select(next: View) {
     setView(next);
-    if (next === "Matches" || next === "Live") {
+    if (next === "Live") {
       document.documentElement.scrollTop = 0;
       return;
     }
@@ -66,35 +65,32 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
             </section>
           ) : (
             <>
-              {view === "Matches" && <MatchList state={state} current={current} open={() => select("Live")} />}
-              <div hidden={view === "Matches"}>
-                {connection !== "live" && (
-                  <p className="bg-amber-50 p-2 text-center text-sm text-warning">
-                    {connection === "replaying" ? "Catching up on missed balls…" :
-                      connection === "connecting" ? "Connecting to the live feed…" : "Live updates paused. Retrying automatically…"}
-                  </p>
-                )}
-                <div className="grid min-w-0 gap-4 md:gap-5">
-                  <MatchCarousel current={current} state={state} />
-                  <MatchTabs active={tab} select={name => setView(panelViews[name])} panels={{
-                    "Live commentary": <div className="commentary-layout">
-                      <BallFeed visible={view !== "Matches" && tab === "Live commentary"}
-                        balls={state.balls} commentary={state.commentary} connection={connection} />
-                      <MatchContext current={current} balls={state.balls} />
-                    </div>,
-                    "Live chat": <LiveChat login={login} chat={state.chat} signedIn={user !== null} />,
-                    Leaderboard: (
-                      <div className="panel divide-y divide-rule">
-                        <Leaderboard leaderboard={state.leaderboard} />
-                        <PredictionPanel login={login} current={current} signedIn={user !== null} live={connection === "live"} />
-                      </div>
-                    ),
-                    Scorecard: tab === "Scorecard" && <div className="panel"><BattingCard current={current} balls={state.balls} /></div>
-                  }} />
-                  <AskMatch />
-                  <CricketAbout signedIn={user !== null} login={login}
-                    openChat={() => select("Chat")} openPredictions={() => select("Ranks")} />
-                </div>
+              {connection !== "live" && (
+                <p className="bg-amber-50 p-2 text-center text-sm text-warning">
+                  {connection === "replaying" ? "Catching up on missed balls…" :
+                    connection === "connecting" ? "Connecting to the live feed…" : "Live updates paused. Retrying automatically…"}
+                </p>
+              )}
+              <div className="grid min-w-0 gap-4 md:gap-5">
+                <MatchCarousel current={current} state={state} />
+                <MatchTabs active={tab} select={name => setView(panelViews[name])} panels={{
+                  "Live commentary": <div className="commentary-layout">
+                    <BallFeed visible={tab === "Live commentary"}
+                      balls={state.balls} commentary={state.commentary} connection={connection} />
+                    <MatchContext current={current} balls={state.balls} />
+                  </div>,
+                  "Live chat": <LiveChat login={login} chat={state.chat} signedIn={user !== null} />,
+                  Leaderboard: (
+                    <div className="panel divide-y divide-rule">
+                      <Leaderboard leaderboard={state.leaderboard} />
+                      <PredictionPanel login={login} current={current} signedIn={user !== null} live={connection === "live"} />
+                    </div>
+                  ),
+                  Scorecard: tab === "Scorecard" && <div className="panel"><BattingCard current={current} balls={state.balls} /></div>
+                }} />
+                <AskMatch />
+                <CricketAbout signedIn={user !== null} login={login}
+                  openChat={() => select("Chat")} openPredictions={() => select("Ranks")} />
               </div>
             </>
           )}

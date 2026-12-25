@@ -8,8 +8,12 @@ import { matchName } from "../../match/matchName";
 import { count, inningsLabel, outcome } from "../../match/presentation";
 import mumbaiCrest from "../../assets/mumbai-mariners.svg";
 import delhiCrest from "../../assets/delhi-falcons.svg";
+import { imageFor } from "../../assets/images";
 
-const crests = new Map([[demoTeams.team1, mumbaiCrest], [demoTeams.team2, delhiCrest]]);
+const crests = new Map([
+  [demoTeams.team1, imageFor("mumbai-mariners") ?? mumbaiCrest],
+  [demoTeams.team2, imageFor("delhi-falcons") ?? delhiCrest]
+]);
 
 export function SplitBar({ labels, values, description }: {
   labels: string[];

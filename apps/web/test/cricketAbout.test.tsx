@@ -5,6 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CricketAbout } from "../src/features/about/CricketAbout";
 import { MatchCentre } from "../src/app/MatchCentre";
+import * as images from "../src/assets/images";
+import { StoryCard } from "../src/features/about/StoryCard";
+import { sampleStories } from "../src/features/about/sampleStories";
 
 let root: Root;
 const login = vi.fn();
@@ -47,6 +50,21 @@ it("places the India/Australia sample editorial after live features and keeps re
   expect(html).toContain("Mumbai Mariners");
   expect(html).toContain("Delhi Falcons");
   expect(html).not.toMatch(/Bangladesh|Pakistan|Babar|Lorem ipsum/);
+});
+
+it("uses a supplied photo for its story and keeps the other illustrations available", () => {
+  const lookup = vi.spyOn(images, "imageFor").mockImplementation(
+    name => name === "middle-overs" ? "/middle-overs.jpg" : undefined
+  );
+  try {
+    const renderStory = (index: number) => renderToStaticMarkup(
+      <StoryCard story={sampleStories[index]} variant="compact" open={() => {}} />
+    );
+    expect(renderStory(1)).toContain('src="/middle-overs.jpg"');
+    expect(renderStory(2)).not.toContain('src="/middle-overs.jpg"');
+  } finally {
+    lookup.mockRestore();
+  }
 });
 
 it("connects community and prediction prompts to existing flows", () => {

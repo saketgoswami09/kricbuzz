@@ -39,13 +39,12 @@ it("keeps a delivery visible while reading history and updates the latest ball s
   expect(feed.textContent).toContain("#2");
 });
 
-it("opens the match list with the derived score and returns to the match", () => {
+it("opens directly on Live with the score and no match list", () => {
   render([ball(1, { runsBat: 4 })]);
-  const matches = [...document.querySelectorAll("button")].find(b => b.textContent === "Matches");
-  act(() => matches!.click());
-  const list = document.querySelector('[aria-labelledby="matches-title"]')!;
-  expect(list.textContent).toContain("4/0");
-  act(() => list.querySelector("button")!.click());
+  expect(document.querySelector('nav [aria-pressed="true"]')?.textContent).toBe("Live");
+  expect(document.querySelector("nav")?.textContent).not.toContain("Matches");
+  expect(document.querySelector("#matches-title")).toBeNull();
+  expect(document.querySelector('[aria-current="true"]')?.textContent).toContain("4/0");
   expect(document.querySelector("#match-title")!.closest("[hidden]")).toBeNull();
 });
 

@@ -10,7 +10,6 @@ type MatchFrame =
   | ({ type: "commentary" } & Pick<CommentaryEvent, "seq" | "text">);
 
 export type MatchState = {
-  matches?: readonly string[];
   connection: "replaying" | "loading" | "error" | "connecting" | "live" | "disconnected" | "reconnecting";
   balls: readonly Ball[];
   commentary?: ReadonlyMap<number, string>;
@@ -54,7 +53,6 @@ export function followDemo(publish: (state: MatchState) => void) {
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout>;
   let delay = 1000;
-  let matchIds: string[] = [];
   let balls: Ball[] = [];
   let commentary = new Map<number, string>();
   let historyEnd = 0;
@@ -69,7 +67,7 @@ export function followDemo(publish: (state: MatchState) => void) {
   const cursor = () => balls.at(-1)?.seq ?? 0;
   function update(status = connection) {
     connection = status;
-    publish({ matches: matchIds, match, balls, commentary, initialInnings, connection, leaderboard, chat });
+    publish({ match, balls, commentary, initialInnings, connection, leaderboard, chat });
   }
 
   function refreshLeaderboard() {
@@ -208,7 +206,6 @@ export function followDemo(publish: (state: MatchState) => void) {
       const history = await get<{ balls: Ball[] }>(matchPath + "/balls?since=0", signal);
       const matches = await get<Match[]>("/api/matches", signal);
       if (signal.aborted) return;
-      matchIds = matches.map(row => row.id);
       match = matches.find(row => row.id === matchId);
       if (!match || !validInnings(match.currentInnings)) throw new Error("Match unavailable");
       const saved: Ball[] = [];

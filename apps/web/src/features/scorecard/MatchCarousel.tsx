@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 import { Fragment, useRef, useState, type ComponentProps } from "react";
 import placeholder from "../../assets/player-placeholder.svg";
+import { imageFor } from "../../assets/images";
 import { ScoreCard } from "./ScoreCard";
 import { sampleFixtures, type SampleFixture } from "./sampleFixtures";
 import "./matchCards.css";
@@ -59,7 +60,8 @@ function SampleCard({ fixture }: { fixture: SampleFixture }) {
       </div>
       <p className="fixture-summary">{fixture.winner} won the match</p>
       <div className="fixture-award">
-        <img src={placeholder} alt="" width="40" height="40" />
+        <img src={imageFor(fixture.player.toLowerCase().replaceAll(" ", "-")) ?? placeholder}
+          className="size-10 shrink-0 rounded-full object-cover" loading="lazy" alt="" width="40" height="40" />
         <p><strong>{fixture.player}</strong><br />Player of the Match</p>
         <p className="ml-auto text-right"><strong>{fixture.figures}</strong><br />{fixture.balls}</p>
       </div>

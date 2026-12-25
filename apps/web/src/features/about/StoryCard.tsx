@@ -2,6 +2,7 @@ import { ArrowUpRight } from "lucide-react";
 import stadium from "../../stadium.svg";
 import ball from "../../assets/ball.svg";
 import bat from "../../assets/bat.svg";
+import { imageFor } from "../../assets/images";
 import type { SampleStory } from "./sampleStories";
 
 const illustrations = { stadium, ball, bat };
@@ -10,8 +11,9 @@ export function StoryCard({ story, variant, open }: {
   story: SampleStory; variant: "lead" | "compact" | "feature";
   open: (story: SampleStory) => void;
 }) {
-  return <article className={`cricket-story cricket-story--${variant}`} data-art={story.illustration}>
-    <img className="story-art" src={illustrations[story.illustration]} alt="" aria-hidden="true"
+  const photo = imageFor(story.id);
+  return <article className={`cricket-story cricket-story--${variant}`} data-art={story.illustration} data-photo={!!photo}>
+    <img className="story-art" src={photo ?? illustrations[story.illustration]} alt="" aria-hidden="true"
       width={story.illustration === "stadium" ? 500 : 120}
       height={story.illustration === "stadium" ? 220 : 120} loading="lazy" />
     <button type="button" className="story-open" aria-label={`Read sample story: ${story.title}`} onClick={() => open(story)}>

@@ -1,0 +1,66 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ScoreCard } from "../src/features/scorecard/ScoreCard";
+import { currentInnings, type Ball } from "../src/match/match";
+import type { MatchState } from "../src/match/followDemo";
+
+const ball: Ball = {
+  id: 1, matchId: "demo", seq: 1, innings: 1, over: 0, ballInOver: 1,
+  batter: "Batter", nonStriker: null, bowler: "Bowler", freeHit: false,
+  runsBat: 4, extrasRuns: 0, extrasType: "none", isLegal: true,
+  isWicket: false, wicketType: null, createdAt: "2026-01-01T00:00:00Z"
+};
+
+function scoreHeader(balls: Ball[], connection: MatchState["connection"] = "live") {
+  const state: MatchState = { connection, balls, leaderboard: [], chat: [] };
+  return renderToStaticMarkup(<ScoreCard state={state} current={currentInnings(balls)} />);
+}
+
+describe("match score header", () => {
+  it("connects the active score to the batting team and identifies the simulated match", () => {
+    const html = scoreHeader([ball]);
+    expect(html).toContain("Demo match");
+    expect(html).toContain("Mumbai Mariners");
+    expect(html).toContain('aria-label="Mumbai Mariners score"');
+    expect(html).toContain("4/0");
+    expect(html).toContain("0.1");
+  });
+
+  it("shows the chase equation and retains a clear connection status", () => {
+    const chase = { ...ball, id: 2, seq: 2, innings: 2, runsBat: 2 };
+    const html = scoreHeader([ball, chase], "reconnecting");
+    expect(html).toContain("Delhi Falcons");
+    expect(html).toContain("Need 3 runs in 119 balls");
+    expect(html).toContain("Reconnecting");
+  });
+
+  it("shows each team once, with live commentary tied to the latest ball", () => {
+    const chase = { ...ball, id: 2, seq: 2, innings: 2, runsBat: 2 };
+    const state: MatchState = { connection: "live", balls: [ball, chase], leaderboard: [], chat: [],
+      commentary: new Map([[2, "A good shot."]]) };
+    const html = renderToStaticMarkup(<ScoreCard state={state} current={currentInnings(state.balls)} />);
+    expect(html.match(/>Mumbai Mariners</g)).toHaveLength(1);
+    expect(html.match(/>Delhi Falcons</g)).toHaveLength(1);
+    expect(html).toContain("A good shot.");
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain("motion-safe:animate-pulse");
+  });
+
+  it("uses the supplied team crests as decorative images for the demo teams", () => {
+    const html = scoreHeader([ball]);
+    expect(html.match(/<img /g)).toHaveLength(2);
+    expect(html).toContain('alt=""');
+    expect(html).toContain("background-image:url(");
+  });
+
+  it("does not assign demo crests to other teams", () => {
+    const snapshot = currentInnings([ball]);
+    const match = { ...snapshot, id: "other", status: "live", createdAt: ball.createdAt,
+      team1: "Lions", team2: "Tigers", battingTeam: "Lions", bowlingTeam: "Tigers",
+      inningsScores: snapshot.inningsScores.map((side, index) => ({ ...side, battingTeam: index ? "Tigers" : "Lions" })) };
+    const state: MatchState = { connection: "live", balls: [ball], leaderboard: [], chat: [], match };
+    const html = renderToStaticMarkup(<ScoreCard state={state} current={currentInnings(state.balls, undefined, match)} />);
+    expect(html).toContain("Lions");
+    expect(html).not.toContain("<img ");
+  });
+});

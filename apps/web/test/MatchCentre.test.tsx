@@ -31,12 +31,12 @@ describe("match centre", () => {
     expect(live).toContain("Mumbai Mariners");
     expect(live).toContain("Delhi Falcons");
     expect(live).toContain("Target 5");
-    expect(live).toContain("3 runs needed from 119 balls");
-    expect(live).toContain("Required rate 0.15");
+    expect(live).toContain("Need 3 runs in 119 balls");
+    expect(live).toContain("RRR 0.15");
     expect(live).not.toContain("won by");
     const winning = { ...chase, id: 3, seq: 3, runsBat: 4 };
     const completed = render("live", [delivery, chase, winning]);
-    expect(completed).toContain("Delhi Falcons won by 10 wickets");
+    expect(completed).toContain("Won by 10 wickets");
     expect(completed).toContain("6/0");
     expect(completed).toContain("4/0");
     expect(render("live", [delivery, chase, winning, { ...delivery, id: 4, seq: 4, innings: 3 }]))

@@ -65,6 +65,34 @@ it("prompts guests to log in and still shows live messages and the history notic
   expect(request).not.toHaveBeenCalled();
 });
 
+it("shows labeled sample messages only until live chat arrives", () => {
+  act(() => render());
+  expect(panel().textContent).toContain("Sample conversation");
+  expect(panel().textContent).toContain("Shivank");
+  act(() => render({ connection: "live", balls: [], leaderboard: [], chat: [message] }));
+  expect(panel().textContent).not.toContain("Sample conversation");
+  expect(panel().textContent).toContain(message.text);
+});
+
+it("presents live messages in a themed timeline with their author and timestamp", () => {
+  act(() => render({ connection: "live", balls: [], leaderboard: [], chat: [message] }));
+  expect(panel().classList.contains("chat-panel")).toBe(true);
+  const entry = panel().querySelector(".chat-message")!;
+  expect(entry.textContent).toContain(message.name);
+  expect(entry.querySelector("time")?.dateTime).toBe(message.createdAt);
+  expect(entry.querySelector(".chat-message-text")?.textContent).toBe(message.text);
+});
+
+it("places a compact composer below messages ordered from oldest to newest", () => {
+  const next = { ...message, id: "43", name: "Shivank", text: "Nice shot!" };
+  act(() => render({ connection: "live", balls: [], leaderboard: [], chat: [message, next] }));
+  const entries = panel().querySelectorAll("li");
+  expect(entries[0].textContent).toContain(message.text);
+  expect(entries[1].textContent).toContain(next.text);
+  expect(entries[1].compareDocumentPosition(draft()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(draft().rows).toBe(1);
+});
+
 it("counts trimmed code points and accepts exactly 500 supplementary characters", async () => {
   act(() => render());
   expect(panel().textContent).toContain("500 characters remaining");

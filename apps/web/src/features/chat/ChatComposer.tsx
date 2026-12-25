@@ -1,6 +1,7 @@
 import { matchPath } from "../../match/match";
 import { useState, type FormEvent } from "react";
 import { authenticatedPost } from "../account/auth";
+import { Send } from "lucide-react";
 
 const errors: Record<number, string> = {
   400: "Enter a message of 1 to 500 characters.",
@@ -40,22 +41,24 @@ export function ChatComposer() {
   }
 
   return (
-    <form className="space-y-2 border-b border-rule p-4" onSubmit={send}>
-      <label htmlFor="chat-text" className="block font-medium">Message</label>
-      <textarea id="chat-text" rows={3} value={draft} readOnly={pending} aria-invalid={invalid || remaining < 0}
+    <form className="chat-composer" onSubmit={send}>
+      <label htmlFor="chat-text" className="sr-only">Message</label>
+      <div className="chat-compose-row">
+      <textarea id="chat-text" rows={1} placeholder="Write a message…" value={draft} readOnly={pending} aria-invalid={invalid || remaining < 0}
         aria-describedby="chat-count" onChange={event => {
           setDraft(event.target.value);
           setFeedback(undefined);
         }}
-        className="field resize-y" />
-      <div className="flex flex-wrap items-center justify-between gap-2">
+        className="chat-input" />
+      <button type="submit" disabled={!canSend} className="chat-send" aria-label={pending ? "Sending message" : "Send message"}>
+        <Send size={18} aria-hidden="true" />
+      </button>
+      </div>
+      <div className="chat-compose-meta">
         <span id="chat-count" className={remaining < 0 ? "text-danger" : "text-muted"}>
           {Math.abs(remaining)} {Math.abs(remaining) === 1 ? "character" : "characters"} {remaining < 0 ? "over" : "remaining"}
         </span>
-        <button type="submit" disabled={!canSend}
-          className="action">
-          {pending ? "Sending…" : "Send"}
-        </button>
+        {pending && <span role="status">Sending…</span>}
       </div>
       {invalid && <p role="alert" className="text-danger">Unsupported character. Please revise your message.</p>}
       {feedback && (

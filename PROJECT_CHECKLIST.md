@@ -213,6 +213,11 @@ duplicate ball notifications, match isolation and reconnect recovery.
 - [x] Show the first valid live line beneath its matching delivery by sequence number, including when over labels repeat.
 - [x] Buffer early commentary until its ball arrives and keep received lines across reconnects. Only balls advance the replay cursor.
 - [x] Keep feed ordering, scores and chat independent of commentary.
+- [x] Group deliveries by innings and over, with the active over open and earlier overs expandable.
+- [x] Highlight the latest matched server line across over changes and show free hits, extras and counted wickets.
+- [x] Preserve the reading position away from the live end and offer New commentary in both sort orders.
 
 Verified with Vitest and jsdom using both arrival orders, duplicate and invalid
 lines, feed sorting, interleaved chat and a reconnect with a buffered line.
+Focused MatchCentre and commentary tests also covered over expansion, delayed
+lines across over changes and simulated scrolling. Web typecheck and production build passed.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Account } from "./Account";
 import { AskMatch } from "./AskMatch";
 import { ChatComposer } from "./ChatComposer";
@@ -208,92 +208,155 @@ function ScoreCard({ state, current }: { state: MatchState; current: ReturnType<
   );
 }
 
-function Delivery({ ball, boundary, commentary }: { ball: Ball; boundary: boolean; commentary?: string }) {
-  const { tone, mark, text } = outcome(ball);
+type FeedState = Pick<MatchState, "balls" | "commentary">;
+type Over = { innings: number; over: number; deliveries: Ball[] };
+
+function groupOvers({ balls, commentary }: FeedState, limit: number, newest: boolean) {
+  const groups: Over[] = [];
+  let latest: Ball | undefined;
+  // Walk from the live end so pagination never splits an over, even with extras.
+  for (let i = balls.length - 1; i >= 0; i--) {
+    const ball = balls[i];
+    let group = groups.at(-1);
+    if (!group || group.innings !== ball.innings || group.over !== ball.over) {
+      if (groups.length === limit) break;
+      group = { innings: ball.innings, over: ball.over, deliveries: [] };
+      groups.push(group);
+    }
+    group.deliveries.push(ball);
+    if (!latest && commentary?.has(ball.seq)) latest = ball;
+  }
+  const hasEarlier = groups.at(-1)?.deliveries.at(-1) !== balls[0];
+  if (!newest) {
+    groups.reverse();
+    groups.forEach(group => group.deliveries.reverse());
+  }
+  return { groups, hasEarlier, latest };
+}
+
+function Delivery({ ball, line, featured }: { ball: Ball; line?: string; featured: boolean }) {
+  const { tone, mark, text } = deliveryOutcome(ball);
   return (
-    <li>
-      {boundary && <h3 className="bg-mint px-4 py-2 text-sm text-pitch">{inningsLabel(ball.innings)}</h3>}
-      <div className="flex items-center gap-3 px-3 py-2.5 sm:gap-5 sm:px-5 sm:py-3">
-        <span className="w-7 shrink-0 text-center text-sm font-medium text-muted sm:w-10 sm:text-base">
-          <span className="sr-only">Innings {ball.innings}, delivery </span>{ball.over}.{ball.ballInOver}
-        </span>
-        <span className="badge shrink-0" data-tone={tone} aria-hidden="true">{mark}</span>
-        <div className="min-w-0 grow text-sm">
-          <p className="font-semibold" data-tone={tone}>{text}</p>
-          <p className="mt-0.5 text-[13px] wrap-anywhere text-muted sm:text-sm">
-            {ball.bowler} to {ball.batter}
-            {ball.nonStriker && <span> · Non-striker {ball.nonStriker}</span>}
-          </p>
-          {commentary && (
-            <p className="mt-1.5 border-l-2 border-grass/40 pl-2 wrap-anywhere text-pitch">
-              <span className="sr-only">Live commentary. </span>{commentary}
-            </p>
+    <div aria-current={featured || undefined} className="delivery">
+      <div className="flex flex-col items-center gap-1 text-sm font-bold text-muted">
+        <span><span className="sr-only">Innings {ball.innings}, delivery </span>{ball.over}.{ball.ballInOver}</span>
+        <span className="badge" data-tone={tone} aria-hidden="true">{mark}</span>
+      </div>
+      <div className="min-w-0 wrap-anywhere">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+          <strong>{ball.bowler} to {ball.batter}</strong>
+          <span className="font-semibold text-muted" data-tone={tone}>{text}</span>
+          {ball.extrasRuns > 0 && ball.runsBat > 0 && (
+            <span className="text-xs font-semibold text-warning">{count(ball.extrasRuns, "extra")}</span>
           )}
+          {ball.freeHit && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-xs font-bold text-warning">Free hit</span>}
         </div>
+        {line && <p className="delivery-line">{line}</p>}
+        {ball.nonStriker && <p className="mt-1 text-xs text-muted">Non-striker {ball.nonStriker}</p>}
         <span className="sr-only">#{ball.seq}</span>
       </div>
-    </li>
+    </div>
   );
 }
 
-const pageSize = 30;
+function CommentaryOver({ group, active, commentary, latest }: {
+  group: Over; active: boolean; commentary: FeedState["commentary"]; latest?: Ball;
+}) {
+  const [open, setOpen] = useState(false);
+  const { innings, over, deliveries } = group;
+  const { runs, wickets } = computeScore(deliveries);
+  const summary = <>
+    <span>Over {over + 1}</span>
+    <span className="ml-auto text-xs font-medium">
+      {count(runs, "run")}{wickets > 0 && <strong className="text-danger"> · {count(wickets, "wicket")}</strong>}
+    </span>
+  </>;
+  return (
+    <div className="border-b border-rule">
+      {active ? <h4 className="over-heading text-pitch">{summary}</h4> : (
+        <h4>
+          <button className="over-heading hover:bg-mint" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <span className="sr-only">{inningsLabel(innings)}, </span>{summary}
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" className={open ? "rotate-180" : ""}>
+              <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.75" />
+            </svg>
+          </button>
+        </h4>
+      )}
+      {active || open ? (
+        <ol className="divide-y divide-rule">
+          {deliveries.map(ball => (
+            <li key={ball.seq}>
+              <Delivery ball={ball} line={commentary?.get(ball.seq)} featured={ball.seq === latest?.seq} />
+            </li>
+          ))}
+        </ol>
+      ) : latest && deliveries.includes(latest) && (
+        <Delivery ball={latest} line={commentary?.get(latest.seq)} featured />
+      )}
+    </div>
+  );
+}
 
-function BallFeed({ balls, innings, commentary }: Pick<MatchState, "balls" | "commentary"> & { innings: number }) {
+const pageSize = 6;
+
+function BallFeed(live: FeedState) {
   const [newest, setNewest] = useState(true);
   const [limit, setLimit] = useState(pageSize);
-  const feed = useRef<HTMLElement>(null);
-  const [anchor, setAnchor] = useState<{ end: number; innings: number }>();
-  useEffect(() => {
-    function track() {
-      if (!feed.current || !newest) return;
-      if (feed.current.getBoundingClientRect().top < 0) {
-        setAnchor(previous => previous ?? { end: balls.length, innings });
-      } else {
-        setAnchor(undefined);
-      }
-    }
-    window.addEventListener("scroll", track, { passive: true });
-    return () => window.removeEventListener("scroll", track);
-  }, [balls.length, innings, newest]);
-  const end = anchor?.end ?? balls.length;
-  const unseen = balls.length - end;
-  const visible = newest ? balls.slice(Math.max(0, end - limit), end).reverse() : balls.slice(0, limit);
+  const viewport = useRef<HTMLDivElement>(null);
+  // followDemo replaces arrays and maps. Hold both while reading so even late
+  // lines and automatic over collapses cannot move the reader's position.
+  const [paused, setPaused] = useState<FeedState>();
+  const { balls, commentary } = paused ?? live;
+  const unseen = paused && (balls.length !== live.balls.length || commentary !== live.commentary);
+  const { groups, hasEarlier, latest } = groupOvers(paused ?? live, limit, newest);
+  const last = balls.at(-1);
+  const active = newest ? groups[0] : groups.at(-1);
+
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (!paused && element) element.scrollTop = newest ? 0 : element.scrollHeight;
+  }, [balls, commentary, newest, paused]);
+
+  const earlier = hasEarlier && (
+    <button className="quiet w-full" onClick={() => setLimit(limit + pageSize)}>Show earlier overs</button>
+  );
   return (
-    <section ref={feed} aria-labelledby="feed-title" className="panel relative">
+    <section aria-labelledby="feed-title" className="panel">
       <div className="heading">
-        <h2 id="feed-title">Ball by ball</h2>
-        {balls.length > 0 && (
-          <button className="flex min-h-11 items-center gap-1.5 text-sm text-muted hover:text-pitch"
-            onClick={() => { setAnchor(undefined); setNewest(!newest); setLimit(pageSize); }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" fill="none"
-              strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 13V2L2 5m9-2v11l3-3"/>
-            </svg>
-            {newest ? "Newest first" : "Oldest first"}
-          </button>
-        )}
+        <h2 id="feed-title">Live commentary</h2>
+        {last && <button className="min-h-11 text-sm font-semibold text-muted hover:text-pitch"
+          onClick={() => { setPaused(undefined); setNewest(!newest); }}>
+          <span aria-hidden="true">{newest ? "↓" : "↑"} </span>{newest ? "Newest first" : "Oldest first"}
+        </button>}
       </div>
-      {unseen > 0 && <div className="sticky top-20 z-[1] flex h-0 justify-center">
-        <button className="action shadow-md" onClick={() => {
-          setAnchor(undefined);
-          feed.current?.scrollIntoView?.({ block: "start" });
-        }}>↑ {unseen} new ball{unseen === 1 ? "" : "s"}</button>
-      </div>}
-      <div>
-        {balls.length === 0 ? <p className="p-8 text-center text-muted">Waiting for the first ball…</p> : (
-          <ol className="divide-y divide-rule">
-            {visible.map((ball, i) => (
-              <Delivery key={ball.seq} ball={ball} commentary={commentary?.get(ball.seq)}
-                boundary={ball.innings !== (visible[i - 1]?.innings ?? anchor?.innings ?? innings)} />
-            ))}
-          </ol>
-        )}
-        {end > limit && (
-          <button onClick={() => setLimit(limit + pageSize)}
-            className="w-full border-t border-rule p-4 text-sm font-medium text-pitch hover:text-pitch">
-            Show {newest ? "earlier" : "later"} balls
-          </button>
-        )}
+      <div className="relative">
+        <div role="region" aria-label="Commentary overs" tabIndex={0} className="commentary-overs"
+          ref={viewport} onScroll={({ currentTarget: element }) => {
+            const distance = newest ? element.scrollTop : element.scrollHeight - element.clientHeight - element.scrollTop;
+            if (distance > 48) setPaused(previous => previous ?? live);
+            else setPaused(undefined);
+          }}>
+          {!last && <p className="p-8 text-center text-muted">Waiting for the first ball…</p>}
+          {!newest && earlier}
+          {groups.map((group, i) => (
+            <div key={group.innings + "-" + group.over}>
+              {group.innings !== groups[i - 1]?.innings && (
+                <h3 className="bg-canvas px-4 py-2 text-xs font-bold tracking-wide text-muted uppercase">
+                  {inningsLabel(group.innings)}
+                </h3>
+              )}
+              <CommentaryOver group={group} active={group === active} commentary={commentary} latest={latest} />
+            </div>
+          ))}
+          {newest && earlier}
+        </div>
+        <div aria-live="polite" className={`absolute inset-x-0 flex justify-center pointer-events-none ${newest ? "top-2" : "bottom-2"}`}>
+          {unseen && <button className="action pointer-events-auto shadow-md" onClick={() => {
+            setPaused(undefined);
+            viewport.current?.focus({ preventScroll: true });
+          }}>New commentary</button>}
+        </div>
       </div>
     </section>
   );
@@ -414,7 +477,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                 )}
                 <div className="mt-2 grid items-start gap-2 md:mt-5 md:grid-cols-[minmax(0,1fr)_minmax(320px,36%)] md:gap-5">
                   <div className={visibility("Live")}>
-                    <BallFeed balls={state.balls} innings={current.innings} commentary={state.commentary} />
+                    <BallFeed balls={state.balls} commentary={state.commentary} />
                   </div>
                   <div className="space-y-2 md:space-y-4">
                     <div className={visibility("Predict") + " space-y-2 md:space-y-4"}>

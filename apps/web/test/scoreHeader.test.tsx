@@ -24,6 +24,7 @@ describe("match score header", () => {
     expect(html).toContain('aria-label="Mumbai Mariners score"');
     expect(html).toContain("4/0");
     expect(html).toContain("0.1");
+    expect(html).toContain('aria-label="Overs: 0.1"');
   });
 
   it("shows the chase equation and retains a clear connection status", () => {
@@ -31,7 +32,21 @@ describe("match score header", () => {
     const html = scoreHeader([ball, chase], "reconnecting");
     expect(html).toContain("Delhi Falcons");
     expect(html).toContain("Need 3 runs in 119 balls");
+    const summary = html.split('id="delivery-details"')[0];
+    expect(summary).toContain("Target 5");
+    expect(summary).toContain("CRR 12.00");
+    expect(summary).toContain("RRR 0.15");
     expect(html).toContain("Reconnecting");
+    expect(html.indexOf(">Mumbai Mariners<")).toBeLessThan(html.indexOf(">Delhi Falcons<"));
+    expect(html).toContain('aria-label="Delhi Falcons score"');
+    expect(html).toContain('data-active="true"');
+  });
+
+  it("marks an unplayed innings without fabricating win probabilities", () => {
+    const html = scoreHeader([ball]);
+    expect(html).toContain("Yet to bat");
+    expect(html).not.toContain("% chance");
+    expect(html).not.toContain("DRAW");
   });
 
   it("shows each team once, with live commentary tied to the latest ball", () => {
@@ -50,7 +65,17 @@ describe("match score header", () => {
     const html = scoreHeader([ball]);
     expect(html.match(/<img /g)).toHaveLength(2);
     expect(html).toContain('alt=""');
-    expect(html).toContain("background-image:url(");
+  });
+
+  it("counts the last eight outcomes once each, including wides and wickets", () => {
+    const balls = Array.from({ length: 9 }, (_, i) => ({ ...ball, seq: i + 1, runsBat: i < 5 ? 1 : 0 }));
+    const html = scoreHeader([...balls.slice(0, 7),
+      { ...balls[7], isLegal: false, extrasType: "wide", extrasRuns: 1 },
+      { ...balls[8], isWicket: true, wicketType: "bowled" }]);
+    expect(html).toContain("5 scoring, 2 dots, 1 wicket");
+    expect(html).toContain("62.5%");
+    expect(html).toContain("12.5%");
+    expect(scoreHeader([])).not.toContain("NaN");
   });
 
   it("does not assign demo crests to other teams", () => {

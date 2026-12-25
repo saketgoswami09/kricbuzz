@@ -9,7 +9,7 @@ import { BallFeed } from "../features/commentary/BallFeed";
 import { LiveChat } from "../features/chat/LiveChat";
 import { MatchList } from "../features/matches/MatchList";
 import { Leaderboard } from "../features/predictions/Leaderboard";
-import { ScoreCard } from "../features/scorecard/ScoreCard";
+import { MatchCarousel } from "../features/scorecard/MatchCarousel";
 import { BattingCard } from "../features/scorecard/BattingCard";
 import { MatchTabs, type MatchTab } from "./MatchTabs";
 import type { MatchState } from "../match/followDemo";
@@ -72,7 +72,7 @@ export function MatchCentre({ state, retry }: { state: MatchState; retry: () => 
                   </p>
                 )}
                 <div className="grid min-w-0 gap-4 md:gap-5">
-                  <ScoreCard current={current} state={state} />
+                  <MatchCarousel current={current} state={state} />
                   <MatchTabs active={tab} select={name => setView(panelViews[name])} panels={{
                     "Live commentary": <BallFeed visible={view !== "Matches" && tab === "Live commentary"}
                       balls={state.balls} commentary={state.commentary} connection={connection} />,

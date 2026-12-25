@@ -18,6 +18,18 @@ function render(connection: MatchState["connection"], balls: Ball[] = [], panels
 }
 
 describe("match centre", () => {
+  it("puts the live score first, ahead of the sample fixtures and results", () => {
+    const html = render("live", [delivery]);
+    expect(html).toContain('aria-label="Match cards"');
+    expect(html).toContain("Bangalore");
+    expect(html).toContain("Kennington Oval");
+    expect(html.indexOf("Demo match")).toBeLessThan(html.indexOf("Bangalore"));
+    expect(html.indexOf("Demo match")).toBeLessThan(html.indexOf("Kennington Oval"));
+    expect(html).toContain("England won the match");
+    expect(html).toContain("Sample fixture");
+    expect(html).toContain("Sample result");
+    expect(html).toContain("4/0");
+  });
   it("labels a free hit and shows the facing batter and partner in the live feed", () => {
     const html = render("live", [{ ...delivery, batter: "Rohan Shah", nonStriker: "Aarav Mehta", freeHit: true }]);
     expect(html).toContain("Free hit");
@@ -105,9 +117,7 @@ describe("match centre", () => {
     ]);
     expect(html).toContain("5/0");
     expect(html).toContain("Wide");
-    expect(html).toContain("#1");
-    expect(html).toContain("#2");
-    expect(html.indexOf("#2")).toBeLessThan(html.indexOf("#1"));
+    expect(html.match(/>#\d+</g)).toEqual([">#2<", ">#1<"]);
   });
 
   it("shows an innings boundary when a previous innings appears in the feed", () => {

@@ -13,7 +13,7 @@ const extras = { none: "", no_ball: "no-ball, ", wide: "wide, ", bye: "bye, ", l
 function verifiedLines(ball: SavedBall) {
   const { runs, wickets } = computeScore([ball]);
   const tally = runs === 0 ? "no run" : `${runs} run${runs === 1 ? "" : "s"}`;
-  const outcome = extras[ball.extrasType] + tally + (wickets ? " and a wicket" : "");
+  const outcome = (ball.freeHit ? "free hit, " : "") + extras[ball.extrasType] + tally + (wickets ? " and a wicket" : "");
   const lead = outcome[0].toUpperCase() + outcome.slice(1);
   const { bowler, batter } = ball;
   const lines = [`${bowler} to ${batter}, ${outcome}.`, `${lead} as ${batter} faces ${bowler}.`];

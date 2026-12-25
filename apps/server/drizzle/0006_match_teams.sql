@@ -4,11 +4,11 @@ ALTER TABLE "matches" ADD COLUMN "team2" text DEFAULT 'Delhi Falcons' NOT NULL;
 -- The original demo recorded the batting position and bowling rotation in the names.
 WITH squads AS (
   SELECT ARRAY[
-    'Aarav Mehta', 'Rohan Shah', 'Ishan Kale', 'Dev Patel', 'Manav Joshi', 'Yash Desai',
-    'Kunal Rao', 'Nikhil Naik', 'Sahil More', 'Aditya Sen', 'Om Bhat'
+    'Rohit Sharma', 'Ishan Kishan', 'Suryakumar Yadav', 'Tilak Varma', 'Hardik Pandya', 'Tim David',
+    'Nehal Wadhera', 'Piyush Chawla', 'Jasprit Bumrah', 'Gerald Coetzee', 'Akash Madhwal'
   ] AS mumbai, ARRAY[
-    'Kabir Singh', 'Arjun Khanna', 'Neel Verma', 'Rahul Sethi', 'Sameer Gill', 'Varun Anand',
-    'Vikram Rao', 'Ankit Nair', 'Rishi Das', 'Mohit Jain', 'Aman Malik'
+    'David Warner', 'Prithvi Shaw', 'Mitchell Marsh', 'Rishabh Pant', 'Tristan Stubbs', 'Axar Patel',
+    'Abishek Porel', 'Kuldeep Yadav', 'Ishant Sharma', 'Khaleel Ahmed', 'Mukesh Kumar'
   ] AS delhi
 )
 UPDATE balls SET

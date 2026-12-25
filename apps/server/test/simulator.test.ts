@@ -1,5 +1,75 @@
 import { describe, expect, it } from "vitest";
-import { createInitialState, createSeededRng, generateBall, squads } from "../src/simulator.js";
+import { advanceState, createInitialState, createSeededRng, generateBall, squads } from "../src/simulator.js";
+
+describe("strike and free hits", () => {
+  const [first, second, third] = squads[0];
+  const opening = createInitialState();
+  const dot = generateBall(opening, () => 0).ball;
+  const noBall = generateBall(opening, () => 0.99).ball;
+
+  it.each([
+    [0.4, second, first], [0.6, first, second], [0.8, first, second], [0.9, first, second]
+  ] as const)("rotates only for odd completed runs (roll %s)", (roll, striker, nonStriker) => {
+    const { ball, state } = generateBall(opening, () => roll);
+    expect(ball).toMatchObject({ batter: first, nonStriker: second, freeHit: false });
+    expect(generateBall(state, () => 0).ball).toMatchObject({ batter: striker, nonStriker });
+  });
+
+  it.each([0, 1, 2])("swaps again on the sixth legal ball with %s runs", runsBat => {
+    const next = advanceState({ ...opening, legalBalls: 5 }, { ...dot, runsBat });
+    expect(generateBall(next, () => 0).ball).toMatchObject({
+      over: 1, ballInOver: 1, batter: runsBat === 1 ? first : second,
+      nonStriker: runsBat === 1 ? second : first
+    });
+  });
+
+  it.each([
+    { extrasType: "no_ball", extrasRuns: 1, runsBat: 0, striker: first },
+    { extrasType: "no_ball", extrasRuns: 1, runsBat: 1, striker: second },
+    { extrasType: "no_ball", extrasRuns: 2, runsBat: 0, striker: second },
+    { extrasType: "no_ball", extrasRuns: 3, runsBat: 0, striker: first },
+    { extrasType: "wide", extrasRuns: 1, runsBat: 0, striker: first },
+    { extrasType: "wide", extrasRuns: 2, runsBat: 0, striker: second },
+    { extrasType: "bye", extrasRuns: 1, runsBat: 0, striker: second },
+    { extrasType: "leg_bye", extrasRuns: 2, runsBat: 0, striker: first }
+  ] as const)("separates penalties from completed runs on $extrasType ($extrasRuns extras, $runsBat bat)",
+    ({ extrasType, extrasRuns, runsBat, striker }) => {
+      const isLegal = extrasType === "bye" || extrasType === "leg_bye";
+      const next = advanceState(opening, { ...dot, extrasType, extrasRuns, runsBat, isLegal });
+      expect(next).toMatchObject({ legalBalls: Number(isLegal), runs: extrasRuns + runsBat });
+      expect(generateBall(next, () => 0).ball.batter).toBe(striker);
+    });
+
+  it("replaces the dismissed striker at the correct end on the last ball of an over", () => {
+    const { state } = generateBall({ ...opening, legalBalls: 5 }, () => 0.93);
+    expect(generateBall(state, () => 0).ball).toMatchObject({ batter: second, nonStriker: third });
+    const afterRunOut = advanceState(opening, { ...dot, runsBat: 1, isWicket: true, wicketType: "run_out" });
+    expect(generateBall(afterRunOut, () => 0).ball).toMatchObject({ batter: second, nonStriker: third });
+  });
+
+  it("carries the free hit through wides and no-balls and consumes it on the next legal ball", () => {
+    let state = advanceState({ ...opening, legalBalls: 5 }, noBall);
+    for (const roll of [0.96, 0.99, 0.96]) {
+      const next = generateBall(state, () => roll);
+      expect(next.ball).toMatchObject({ freeHit: true, batter: first, ballInOver: 6, isLegal: false });
+      state = next.state;
+    }
+    const protectedBall = generateBall(state, () => 0.93);
+    expect(protectedBall.ball).toMatchObject({ freeHit: true, isWicket: false, wicketType: null });
+    expect(protectedBall.state.wickets).toBe(0);
+    expect(generateBall(protectedBall.state, () => 0.93).ball)
+      .toMatchObject({ freeHit: false, batter: second, nonStriker: first, isWicket: true });
+  });
+
+  it("allows a run-out on a free hit and clears protection at a change of innings", () => {
+    const state = advanceState(opening, noBall);
+    const next = advanceState(state, { ...dot, freeHit: true, isWicket: true, wicketType: "run_out" });
+    expect(next.wickets).toBe(1);
+    expect(generateBall(next, () => 0).ball).toMatchObject({ batter: third, nonStriker: second, freeHit: false });
+    const win = generateBall({ ...createInitialState(2), target: 1 }, () => 0.99);
+    expect(generateBall(win.state, () => 0).ball).toMatchObject({ batter: first, nonStriker: second, freeHit: false });
+  });
+});
 
 describe("generateBall", () => {
   it("uses the opposing squads, replaces each dismissed batter and resets the order next cycle", () => {
@@ -12,7 +82,12 @@ describe("generateBall", () => {
       const dismissed = new Set<string>();
       for (let wicket = 0; wicket < 10; wicket++) {
         const { ball, state: next } = generateBall(state, () => 0.93);
-        expect(ball).toMatchObject({ innings, batter: batting[wicket], isWicket: true });
+        expect(ball).toMatchObject({ innings, isWicket: true });
+        expect(batting).toContain(ball.batter);
+        expect(batting).toContain(ball.nonStriker);
+        expect(ball.nonStriker).not.toBe(ball.batter);
+        expect(dismissed.has(ball.nonStriker)).toBe(false);
+        if (wicket === 0) expect([ball.batter, ball.nonStriker]).toEqual(batting.slice(0, 2));
         expect(bowling).toContain(ball.bowler);
         expect(dismissed.has(ball.batter)).toBe(false);
         dismissed.add(ball.batter);

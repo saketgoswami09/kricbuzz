@@ -9,9 +9,10 @@ export type Score = {
 };
 
 export function countsAsWicket(ball: BallRow) {
-  return ball.isWicket && (
+  if (!ball.isWicket) return false;
+  if (ball.freeHit || ball.extrasType === "no_ball") return ball.wicketType === "run_out";
+  return (
     ball.isLegal ||
-    (ball.extrasType === "no_ball" && ball.wicketType === "run_out") ||
     (ball.extrasType === "wide" && (ball.wicketType === "stumped" || ball.wicketType === "run_out"))
   );
 }

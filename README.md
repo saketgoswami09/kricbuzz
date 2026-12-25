@@ -287,15 +287,38 @@ If the chase ends short, the first side wins by the difference in runs.
 Level scores at completion produce a tie. The shared `t20` limits in
 `apps/server/src/simulator.ts` govern the runner, match state and prediction UI.
 
-Each side has a fixed sample squad of 11. The last five players bowl in
-rotation by over. One batter faces deliveries until a counted dismissal,
-then the next available player takes over. Strike rotation and free hits
-are outside this model. The names travel in the existing `batter` and
-`bowler` fields on HTTP and WebSocket balls.
+Each side has a fixed sample squad of 11. The first two players open the
+innings and the last five bowl in rotation by over. The batters change
+ends for odd completed runs and again after the sixth legal delivery.
+A single on the last ball therefore leaves the same batter on strike
+for the next over. A wide or no-ball includes one automatic penalty run
+in `extrasRuns`. Only the runs beyond that penalty contribute to rotation.
+Byes and leg-byes count toward rotation.
+
+A no-ball gives the next delivery a free hit. A wide or another no-ball
+carries the free hit forward until a legal delivery or the end of the
+innings. Only a run-out counts as a wicket on a no-ball or free hit.
+The simulator turns a caught outcome on a free hit into a dot ball.
+The simplified dismissal model always removes the striker. The next
+available batter takes that player's end before any changes of ends.
+
+Apply migration `0007_strike_and_free_hit` before starting the upgraded
+server and simulator. HTTP history, WebSocket balls and the admin simulation
+response include the existing `batter` (striker) and `bowler` fields plus
+`nonStriker` and `freeHit`. Both names describe the pair at delivery time.
+The dashboard labels free hits and shows the partner in the feed. Live
+commentary identifies free hits and uses the same wicket rules as the score.
+
+Earlier rows retain their original scores and names with `nonStriker: null`
+and `freeHit: false`. When resuming from such a row, the runner pairs the
+last recorded batter with the next available player and checks for a
+pending no-ball through any intervening wides.
 
 The final delivery and the new `currentInnings` commit together. On restart
-the runner recovers the score, target, current batter and dismissed players
-from the saved rows. Each innings starts with a fresh lineup and over 0.
+the runner recovers the score, target, batting pair, dismissed players and
+pending free hit from the saved rows. It applies the last delivery's
+transition once to recover the next striker. Each innings starts with a
+fresh lineup, no free hit and over 0.
 The next sequence follows the last saved ball across all cycles.
 
 For older histories with alternating 1 and 2 labels, the first upgraded tick

@@ -18,6 +18,7 @@ function render(balls: Ball[] = [], initialInnings = 3, connection: MatchState["
 function ball(seq: number, changes: Partial<Ball> = {}): Ball {
   return {
     id: seq, seq, matchId: "demo", innings: 3, over: Math.floor((seq - 1) / 6),
+    nonStriker: null, freeHit: false,
     ballInOver: (seq - 1) % 6 + 1, bowler: "Bowler", batter: "Batter", runsBat: 1,
     extrasRuns: 0, extrasType: "none", isLegal: true, isWicket: false, wicketType: null,
     createdAt: "2026-01-01T00:00:00Z", ...changes

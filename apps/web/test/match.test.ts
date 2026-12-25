@@ -6,6 +6,7 @@ import { createInitialState, createSeededRng, generateBall } from "../../server/
 function ball(seq: number, values: Partial<Ball> = {}): Ball {
   return {
     id: seq, matchId: "demo", seq, innings: 1, over: 0, ballInOver: 1,
+    nonStriker: null, freeHit: false,
     batter: "Batter", bowler: "Bowler", runsBat: 1, extrasRuns: 0,
     extrasType: "none", isLegal: true, isWicket: false, wicketType: null,
     createdAt: "2026-01-01T00:00:00Z", ...values
@@ -241,6 +242,14 @@ describe("demo match subscription", () => {
     const socket = await start([ball(1), ball(1), ball(3)]);
     expect(state.balls.map(row => row.seq)).toEqual([1]);
     expect(String(socket.url)).toContain("since=1");
+  });
+
+  it("keeps the cursor on the last valid frame after a malformed free hit", async () => {
+    const socket = await start([ball(1)]);
+    socket.onopen?.();
+    socket.onmessage?.({ data: JSON.stringify({ ...ball(2), type: "ball", freeHit: "false" }) });
+    expect(state.connection).toBe("disconnected");
+    expect(state.balls).toHaveLength(1);
   });
 
   it("keeps the cursor on the last valid frame after a malformed wicket", async () => {

@@ -43,6 +43,8 @@ function isDelivery(ball: Ball) {
     && ["none", "wide", "no_ball", "bye", "leg_bye"].includes(ball.extrasType)
     && (ball.wicketType === null || typeof ball.wicketType === "string")
     && typeof ball.isLegal === "boolean" && typeof ball.isWicket === "boolean"
+    && (ball.freeHit === undefined || typeof ball.freeHit === "boolean")
+    && (ball.nonStriker == null || typeof ball.nonStriker === "string")
     && typeof ball.bowler === "string" && typeof ball.batter === "string";
 }
 

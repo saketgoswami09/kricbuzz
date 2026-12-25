@@ -19,19 +19,23 @@ export type SimulatorState = {
   wickets: number;
   runs: number;
   target: number | null;
-  lineup?: readonly string[];
+  striker: string;
+  nonStriker: string;
+  remaining: readonly string[];
+  freeHit: boolean;
 };
 
 export type GeneratedBall = Pick<
   typeof balls.$inferSelect,
-  "innings" | "over" | "ballInOver" | "batter" | "bowler" |
+  "innings" | "over" | "ballInOver" | "batter" | "bowler" | "freeHit" |
   "runsBat" | "extrasType" | "extrasRuns" | "isLegal" | "isWicket" | "wicketType"
->;
+> & { nonStriker: string };
 
 export type Rng = () => number;
 
 export function createInitialState(innings = 1): SimulatorState {
-  return { innings, legalBalls: 0, wickets: 0, runs: 0, target: null };
+  const [striker, nonStriker, ...remaining] = battingOrder(innings);
+  return { innings, legalBalls: 0, wickets: 0, runs: 0, target: null, striker, nonStriker, remaining, freeHit: false };
 }
 
 export function isChase(innings: number) {
@@ -72,12 +76,16 @@ export function advanceState(state: SimulatorState, ball: GeneratedBall): Simula
     return next;
   }
 
-  const lineup = availableBatters(state);
-  return { ...state, legalBalls, wickets, runs, lineup: dismissed ? lineup.slice(1) : lineup };
-}
-
-function availableBatters(state: SimulatorState) {
-  return state.lineup ?? battingOrder(state.innings).slice(state.wickets);
+  // A replacement takes the dismissed striker's end before any changes of ends.
+  let striker = dismissed ? state.remaining[0] : state.striker;
+  let nonStriker = state.nonStriker;
+  const remaining = dismissed ? state.remaining.slice(1) : state.remaining;
+  const penalty = ball.extrasType === "no_ball" || ball.extrasType === "wide" ? 1 : 0;
+  const completedRuns = ball.runsBat + ball.extrasRuns - penalty;
+  if (completedRuns % 2 === 1) [striker, nonStriker] = [nonStriker, striker];
+  if (ball.isLegal && legalBalls % 6 === 0) [striker, nonStriker] = [nonStriker, striker];
+  const freeHit = ball.extrasType === "no_ball" || (ball.freeHit && ball.extrasType === "wide");
+  return { ...state, legalBalls, wickets, runs, striker, nonStriker, remaining, freeHit };
 }
 
 export function generateBall(state: SimulatorState, rng: Rng): { ball: GeneratedBall; state: SimulatorState } {
@@ -88,7 +96,9 @@ export function generateBall(state: SimulatorState, rng: Rng): { ball: Generated
     innings: state.innings,
     over,
     ballInOver: (state.legalBalls % 6) + 1,
-    batter: availableBatters(state)[0],
+    batter: state.striker,
+    nonStriker: state.nonStriker,
+    freeHit: state.freeHit,
     bowler: bowling[6 + over % 5],
     runsBat: 0,
     extrasType: "none",
@@ -104,8 +114,10 @@ export function generateBall(state: SimulatorState, rng: Rng): { ball: Generated
   else if (roll < 0.88) ball.runsBat = 4;
   else if (roll < 0.92) ball.runsBat = 6;
   else if (roll < 0.95) {
-    ball.isWicket = true;
-    ball.wicketType = "caught";
+    if (!ball.freeHit) {
+      ball.isWicket = true;
+      ball.wicketType = "caught";
+    }
   } else if (roll < 0.98) {
     ball.extrasType = "wide";
     ball.extrasRuns = 1;

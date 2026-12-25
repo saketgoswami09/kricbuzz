@@ -133,6 +133,20 @@ Migration `0006_match_teams` preserved the non-player fields of the first
 order. A live WebSocket subscription then received three consecutive balls
 with the new names.
 
+## Strike rotation and free hits
+
+- [x] Track both ends using the batting squad and replace a dismissed striker from the remaining order.
+- [x] Rotate for odd completed runs and again after six legal deliveries. Exclude the automatic wide or no-ball penalty from rotation.
+- [x] Carry a free hit through repeated wides and no-balls, clear it on a legal ball or innings change and count only run-outs on protected deliveries.
+- [x] Recover the pair, dismissal history and pending free hit from PostgreSQL, including a legacy no-ball followed by a wide.
+- [x] Show the striker, partner and free-hit label in the feed and use the recorded striker and counted wickets in live commentary.
+
+Verified migration `0007_strike_and_free_hit`, 151 focused server tests,
+53 focused web tests, both typechecks and the production web build.
+Integration tests covered restarts, HTTP history, WebSocket replay, live
+commentary and prediction locking. The local demo resumed at sequence 5311
+and switched strike after a single at the start of innings 44.
+
 ## Fan chat backend
 
 - [x] Require a valid fan session and validate the match and message body.

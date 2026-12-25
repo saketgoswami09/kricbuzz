@@ -8,7 +8,7 @@ import type { PublishCommentary } from "./commentary.js";
 import { computeScore, countsAsWicket } from "./computeScore.js";
 import { recoverInnings } from "./matchInnings.js";
 import { balls, matches } from "./schema.js";
-import { battingOrder, createInitialState, createSeededRng, generateBall, isChase } from "./simulator.js";
+import { advanceState, battingOrder, createInitialState, createSeededRng, generateBall, isChase } from "./simulator.js";
 import type { GeneratedBall, SimulatorState } from "./simulator.js";
 
 export class MatchNotFoundError extends Error {}
@@ -19,19 +19,27 @@ async function recoverState(tx: NodePgDatabase, matchId: string, innings: number
     eq(balls.matchId, matchId), inArray(balls.innings, chase ? [innings - 1, innings] : [innings])
   )).orderBy(balls.seq);
   const active = saved.filter(ball => ball.innings === innings);
-  const { runs, wickets, legalBalls } = computeScore(active);
   const target = chase ? computeScore(saved.filter(ball => ball.innings === innings - 1)).runs + 1 : null;
+  const last = active.pop();
+  if (!last) return { ...createInitialState(innings), target };
+
+  // Restore the pair at delivery time, then apply the same transition as a live tick.
+  const { runs, wickets, legalBalls } = computeScore(active);
   const order = battingOrder(innings);
   const dismissed = new Set(active.filter(countsAsWicket).map(ball => ball.batter)
     .filter(name => order.includes(name)));
   // Legacy placeholder dismissals consume positions in the original batting order.
   const available = order.filter(name => !dismissed.has(name)).slice(wickets - dismissed.size);
-  const batter = active.at(-1)?.batter;
-  if (batter && available.includes(batter)) {
-    available.splice(available.indexOf(batter), 1);
-    available.unshift(batter);
-  }
-  return { innings, runs, wickets, legalBalls, target, lineup: available };
+  const striker = available.includes(last.batter) ? last.batter : available[0];
+  const partners = available.filter(name => name !== striker);
+  const nonStriker = last.nonStriker && partners.includes(last.nonStriker) ? last.nonStriker : partners[0];
+  const remaining = partners.filter(name => name !== nonStriker);
+  const freeHit = last.freeHit || (last.nonStriker === null && last.extrasType === "wide" &&
+    active.filter(ball => ball.extrasType !== "wide").at(-1)?.extrasType === "no_ball");
+  return advanceState(
+    { innings, runs, wickets, legalBalls, target, striker, nonStriker, remaining, freeHit },
+    { ...last, nonStriker, freeHit }
+  );
 }
 
 export function createSimulatorRunner(pool: Pool, options: {

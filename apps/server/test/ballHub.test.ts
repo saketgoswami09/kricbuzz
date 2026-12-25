@@ -161,6 +161,12 @@ it("resumes strictly after the last received seq and stays live", async () => {
   await resumed.expectBalls(2, 3);
   await runner.tick();
   await resumed.expectBalls(2, 3, 4);
+  expect(resumed.messages[2]).toMatchObject({
+    seq: 4, batter: "Rohan Shah", nonStriker: "Aarav Mehta", extrasType: "no_ball", freeHit: false
+  });
+  await runner.tick();
+  await resumed.expectBalls(2, 3, 4, 5);
+  expect(resumed.messages[3]).toMatchObject({ seq: 5, freeHit: true, extrasType: "wide" });
 });
 
 describe("Redis fan-out between independent servers", () => {
@@ -211,12 +217,14 @@ describe("Redis fan-out between independent servers", () => {
     expect((await tick).seq).toBe(2);
     await Promise.all([publish({ matchId, seq: 2 }), publish({ matchId, seq: 2 })]);
     await simulator.tick();
-    const third = { type: "commentary", seq: 3, text: "Vikram Rao to Aarav Mehta, 1 run." };
+    const third = { type: "commentary", seq: 3, text: "Vikram Rao to Rohan Shah, 1 run." };
     for (const fan of [local, remote]) {
-      await expect.poll(() => fan.messages.slice(2)).toMatchObject([{ type: "ball", seq: 3 }, third]);
+      await expect.poll(() => fan.messages.slice(2)).toMatchObject([
+        { type: "ball", seq: 3, batter: "Rohan Shah", nonStriker: "Aarav Mehta" }, third
+      ]);
     }
     release();
-    const second = { type: "commentary", seq: 2, text: "No run as Aarav Mehta faces Vikram Rao." };
+    const second = { type: "commentary", seq: 2, text: "No run as Rohan Shah faces Vikram Rao." };
     for (const fan of [local, remote]) {
       await expect.poll(() => fan.messages.slice(3)).toEqual([third, second]);
       expect(fan.messages[1]).not.toHaveProperty("commentary");
@@ -288,7 +296,7 @@ describe("Redis fan-out between independent servers", () => {
         .set("Authorization", `Bearer ${body.token}`).expect(200);
       for (const fan of [local, a, b]) {
         await expect.poll(() => fan.messages.slice(1)).toMatchObject([
-          { type: "ball", seq: 2, batter: "Aarav Mehta", bowler: "Vikram Rao" },
+          { type: "ball", seq: 2, batter: "Aarav Mehta", nonStriker: "Rohan Shah", bowler: "Vikram Rao" },
           { type: "commentary", seq: 2, text: "Vikram Rao to Aarav Mehta, no run." }
         ]);
       }

@@ -9,7 +9,7 @@ import type { Ball } from "../src/match";
 function ball(seq: number): Ball {
   return {
     id: 40 + seq, matchId: "demo", seq, innings: 1, over: 0, ballInOver: 1,
-    batter: "Batter", bowler: "Bowler", runsBat: seq === 1 ? 0 : 1,
+    batter: "Batter", nonStriker: null, freeHit: false, bowler: "Bowler", runsBat: seq === 1 ? 0 : 1,
     extrasType: seq === 1 ? "wide" : "none", extrasRuns: seq === 1 ? 1 : 0,
     isLegal: seq !== 1, isWicket: false, wicketType: null, createdAt: "2026-01-01T00:00:00Z"
   };

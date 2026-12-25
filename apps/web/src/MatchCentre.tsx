@@ -90,6 +90,11 @@ function MatchList({ state, current, open }: {
 const extraNames = { none: "", no_ball: "No ball", wide: "Wide", bye: "Bye", leg_bye: "Leg bye" };
 
 function outcome(ball: Ball) {
+  const result = deliveryOutcome(ball);
+  return ball.freeHit ? { ...result, text: "Free hit · " + result.text } : result;
+}
+
+function deliveryOutcome(ball: Ball) {
   const { runs, wickets } = computeScore([ball]);
   const total = runs === 1 ? "1 run" : runs + " runs";
   const extra = extraNames[ball.extrasType];
@@ -217,6 +222,7 @@ function Delivery({ ball, boundary, commentary }: { ball: Ball; boundary: boolea
           <p className="font-semibold" data-tone={tone}>{text}</p>
           <p className="mt-0.5 text-[13px] wrap-anywhere text-muted sm:text-sm">
             {ball.bowler} to {ball.batter}
+            {ball.nonStriker && <span> · Non-striker {ball.nonStriker}</span>}
           </p>
           {commentary && (
             <p className="mt-1.5 border-l-2 border-grass/40 pl-2 wrap-anywhere text-pitch">

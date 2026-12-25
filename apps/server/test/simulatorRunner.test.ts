@@ -17,6 +17,48 @@ const db = drizzle(pool);
 afterAll(async () => pool.end());
 
 describe("simulator runner", () => {
+  it("recovers a pending free hit after a legacy no-ball and wide without a recorded partner", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+    try {
+      const legacy = { matchId, innings: 1, over: 0, ballInOver: 1, batter: squads[0][0],
+        bowler: squads[1][6], runsBat: 0, extrasRuns: 1, isLegal: false, isWicket: false };
+      await db.insert(balls).values([
+        { ...legacy, seq: 1, extrasType: "no_ball" }, { ...legacy, seq: 2, extrasType: "wide" }
+      ]);
+      expect(await createSimulatorRunner(pool, { matchId }).tick()).toMatchObject({
+        seq: 3, ball: { freeHit: true, batter: squads[0][0], nonStriker: squads[0][1], ballInOver: 1 }
+      });
+    } finally {
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
+
+  it("resumes both ends and the pending free hit through a no-ball and wide across restarts", async () => {
+    const matchId = `sim-${randomUUID()}`;
+    await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
+    try {
+      const [first, second] = squads[0];
+      const tick = () => createSimulatorRunner(pool, { matchId, seed: 1 }).tick();
+      await tick();
+      await tick();
+      expect(await tick()).toMatchObject({ seq: 3, ball: { batter: first, runsBat: 1 } });
+      const pair = { batter: second, nonStriker: first, ballInOver: 4 };
+      expect(await tick()).toMatchObject({ seq: 4, ball: { ...pair, extrasType: "no_ball", freeHit: false } });
+      expect(await tick()).toMatchObject({ seq: 5, ball: { ...pair, extrasType: "wide", freeHit: true } });
+      expect(await tick()).toMatchObject({ seq: 6, ball: { ...pair, isLegal: true, freeHit: true } });
+      expect(await tick()).toMatchObject({ seq: 7, ball: { ...pair, ballInOver: 5, freeHit: false } });
+      const { body } = await request(createApp(pool)).get(`/api/matches/${matchId}/balls?since=4`).expect(200);
+      expect(body.balls).toMatchObject([
+        { seq: 5, ...pair, freeHit: true }, { seq: 6, ...pair, freeHit: true }, { seq: 7, freeHit: false }
+      ]);
+    } finally {
+      await db.delete(balls).where(eq(balls.matchId, matchId));
+      await db.delete(matches).where(eq(matches.id, matchId));
+    }
+  });
+
   it("uses saved player identities across restarts and skips an earlier dismissal in the lineup", async () => {
     const matchId = `sim-${randomUUID()}`;
     await db.insert(matches).values({ id: matchId, status: "live", currentInnings: 1 });
@@ -24,14 +66,14 @@ describe("simulator runner", () => {
       const dismissal = generateBall(createInitialState(), () => 0.93).ball;
       const [first, second, third] = squads[0];
       await db.insert(balls).values([
-        { ...dismissal, matchId, seq: 1, batter: second },
-        { ...dismissal, matchId, seq: 2, batter: first, ballInOver: 2,
+        { ...dismissal, matchId, seq: 1, batter: second, nonStriker: first },
+        { ...dismissal, matchId, seq: 2, batter: first, nonStriker: third, ballInOver: 2,
           extrasType: "no_ball", extrasRuns: 1, isLegal: false }
       ]);
       const tick = () => createSimulatorRunner(pool, { matchId }).tick();
-      expect(await tick()).toMatchObject({ seq: 3, ball: { batter: first, ballInOver: 2 } });
-      await db.insert(balls).values({ ...dismissal, matchId, seq: 4, batter: first, ballInOver: 3 });
-      expect(await tick()).toMatchObject({ seq: 5, ball: { batter: third, ballInOver: 4 } });
+      expect(await tick()).toMatchObject({ seq: 3, ball: { batter: first, nonStriker: third, ballInOver: 2 } });
+      await db.insert(balls).values({ ...dismissal, matchId, seq: 4, batter: first, nonStriker: third, ballInOver: 3 });
+      expect(await tick()).toMatchObject({ seq: 5, ball: { batter: squads[0][3], nonStriker: third, ballInOver: 4 } });
     } finally {
       await db.delete(balls).where(eq(balls.matchId, matchId));
       await db.delete(matches).where(eq(matches.id, matchId));
@@ -48,7 +90,7 @@ describe("simulator runner", () => {
         { ...first, matchId, seq: 1, runsBat: 1 },
         { ...dismissal, matchId, seq: 2 },
         { ...dismissal, matchId, seq: 3, isLegal: false, extrasRuns: 1, extrasType: "no_ball",
-          batter: squads[1][1], ballInOver: 2 }
+          batter: squads[1][2], ballInOver: 2 }
       ]);
       const tick = () => createSimulatorRunner(pool, { matchId }).tick();
       const snapshot = async () => {
@@ -56,7 +98,7 @@ describe("simulator runner", () => {
         return body.find((row: { id: string }) => row.id === matchId);
       };
       expect(await snapshot()).toMatchObject({ target: 2, currentInnings: 2, runsNeeded: 1, result: null });
-      expect(await tick()).toMatchObject({ seq: 4, ball: { batter: squads[1][1], bowler: squads[0][6] } });
+      expect(await tick()).toMatchObject({ seq: 4, ball: { batter: squads[1][2], bowler: squads[0][6] } });
       expect(await snapshot()).toMatchObject({
         currentInnings: 3, score: { runs: 0 }, result: { type: "win", winner: "Delhi Falcons", wickets: 9 },
         inningsScores: [{ innings: 1, score: { runs: 1 } }, { innings: 2, score: { wickets: 1 } }]

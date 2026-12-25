@@ -54,6 +54,8 @@ export const balls = pgTable("balls", {
   over: integer("over").notNull(),
   ballInOver: integer("ball_in_over").notNull(),
   batter: text("batter").notNull(),
+  nonStriker: text("non_striker"),
+  freeHit: boolean("free_hit").default(false).notNull(),
   bowler: text("bowler").notNull(),
   runsBat: integer("runs_bat").notNull(),
   extrasType: extrasTypeEnum("extras_type").notNull(),

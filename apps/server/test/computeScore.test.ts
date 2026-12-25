@@ -13,6 +13,15 @@ const ball = (values: Partial<BallRow> = {}): BallRow => ({
 });
 
 describe("computeScore", () => {
+  it("counts only run-outs on free hits, including a wide that would otherwise allow stumping", () => {
+    const protectedBall = { freeHit: true, isWicket: true };
+    expect(computeScore([
+      ball({ ...protectedBall, wicketType: "caught" }),
+      ball({ ...protectedBall, wicketType: "bowled" }),
+      ball({ ...protectedBall, wicketType: "stumped", extrasType: "wide", isLegal: false, extrasRuns: 1 }),
+      ball({ ...protectedBall, wicketType: "run_out" })
+    ])).toMatchObject({ wickets: 1, legalBalls: 3, runs: 1 });
+  });
   it("adds wide and no-ball runs without counting either delivery as legal", () => {
     expect(computeScore([
       ball({ extrasType: "wide", extrasRuns: 2, isLegal: false }),

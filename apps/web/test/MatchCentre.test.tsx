@@ -6,6 +6,7 @@ import type { Ball } from "../src/match";
 
 const delivery: Ball = {
   id: 1, matchId: "demo", seq: 1, innings: 1, over: 0, ballInOver: 1,
+  nonStriker: null, freeHit: false,
   batter: "Demo Batter 1", bowler: "Demo Bowler 1", runsBat: 4, extrasRuns: 0,
   extrasType: "none", isLegal: true, isWicket: false, wicketType: null,
   createdAt: "2026-01-01T00:00:00Z"
@@ -17,6 +18,13 @@ function render(connection: MatchState["connection"], balls: Ball[] = [], panels
 }
 
 describe("match centre", () => {
+  it("labels a free hit and shows the facing batter and partner in the live feed", () => {
+    const html = render("live", [{ ...delivery, batter: "Rohan Shah", nonStriker: "Aarav Mehta", freeHit: true }]);
+    expect(html).toContain("Free hit");
+    expect(html).toContain("Demo Bowler 1 to Rohan Shah");
+    expect(html).toContain("Aarav Mehta");
+    expect(render("live", [delivery])).not.toContain("Free hit");
+  });
   it("shows both scores and the chase equation, then the result until the next opening ball", () => {
     const chase = { ...delivery, id: 2, seq: 2, innings: 2, runsBat: 2 };
     const live = render("live", [delivery, chase]);

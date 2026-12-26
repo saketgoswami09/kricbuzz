@@ -2,8 +2,8 @@ import type { MatchState } from "../../match/followDemo";
 
 export function Leaderboard({ leaderboard }: Pick<MatchState, "leaderboard">) {
   return (
-    <section aria-labelledby="leaderboard-title">
-      <h2 id="leaderboard-title" className="heading">Leaderboard</h2>
+    <section aria-labelledby="leaderboard-title" className="fan-leaderboard">
+      <div className="match-panel-heading"><h2 id="leaderboard-title">Fan leaderboard</h2><span>Prediction points</span></div>
       <div className="text-sm">
         {leaderboard === "loading" ? (
           <p role="status" className="p-5 text-muted">Loading leaderboard…</p>
@@ -13,7 +13,7 @@ export function Leaderboard({ leaderboard }: Pick<MatchState, "leaderboard">) {
           <p className="p-5 text-muted">No scored predictions yet.</p>
         ) : (
           <div className="max-h-80 overflow-y-auto">
-            <table className="w-full table-fixed text-left">
+            <table className="fan-leaderboard-table w-full table-fixed text-left" aria-label="Fan prediction standings">
               <thead className="sticky top-0 bg-mint text-xs text-muted">
                 <tr>
                   <th className="w-16 py-3 pl-4 font-medium">Rank</th>

@@ -1,5 +1,6 @@
 import express from "express";
 import type { ErrorRequestHandler } from "express";
+import { resolve } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import { askHandler } from "./ask.js";
@@ -11,7 +12,7 @@ import { createCommentaryPublisher } from "./commentary.js";
 import { predictionsRouter } from "./predictions.js";
 import { createSimulatorRunner, MatchNotFoundError } from "./simulatorRunner.js";
 
-export function createApp(pool: Pool, publish?: PublishBall, services: Partial<ChatServices> = {}) {
+export function createApp(pool: Pool, publish?: PublishBall, services: Partial<ChatServices> & { webRoot?: string } = {}) {
   const app = express();
   const db = drizzle(pool);
   const store = createBallStore(db);
@@ -50,6 +51,16 @@ export function createApp(pool: Pool, publish?: PublishBall, services: Partial<C
     const saved = await store.after(req.params.id, cursor);
     res.json({ balls: saved });
   });
+
+  if (services.webRoot) {
+    const serveWeb = express.static(resolve(services.webRoot));
+    app.use((req, res, next) => {
+      // Keep missing API routes and non-upgraded WebSocket requests out of static serving.
+      if (req.path === "/api" || req.path.startsWith("/api/") ||
+          req.path === "/ws" || req.path.startsWith("/ws/")) return next();
+      return serveWeb(req, res, next);
+    });
+  }
 
   const handleError: ErrorRequestHandler = (_error, _req, res, _next) => {
     res.status(500).json({ error: "Internal server error" });

@@ -10,7 +10,7 @@ export type View = keyof typeof icons;
 
 export function Navigation({ view, select }: { view: View; select: (next: View) => void }) {
   return (
-    <nav aria-label="Match panels" className="fixed inset-x-0 bottom-0 z-10 flex border-t border-rule bg-white pb-[env(safe-area-inset-bottom)] md:static md:ml-8 md:border-none md:pb-0">
+    <nav aria-label="Match panels" className="match-header-navigation fixed inset-x-0 bottom-0 z-10 flex border-t border-rule bg-white pb-[env(safe-area-inset-bottom)] md:static md:ml-8 md:border-none md:pb-0">
       {(Object.keys(icons) as View[]).map(key => {
         const Icon = icons[key];
         return (

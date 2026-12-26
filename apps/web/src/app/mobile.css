@@ -1,0 +1,243 @@
+/* Shared presentation hooks. Mobile overrides below follow the supplied frames. */
+.mobile-section-navigation, .chat-avatar, .chat-send-label,
+.delivery-batter-mobile, .delivery-details-mobile { display: none; }
+.match-panel-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px 12px; padding: 20px 16px 12px; }
+.match-panel-heading h2 { font-size: 18px; font-weight: 700; line-height: 1.35; }
+.match-panel-heading > span { font-size: 11px; color: var(--color-muted); }
+.scorecard-data-note { padding: 20px 16px; color: var(--color-muted); font-size: 11px; line-height: 1.6; }
+.scorecard-team-heading > span { font-size: 12px; font-weight: 400; color: var(--color-muted); }
+.batting-leaderboard { padding-bottom: 8px; }
+.batting-leaderboard-table { width: calc(100% - 32px); margin-inline: 16px; border-collapse: collapse; table-layout: fixed; text-align: left; font-size: 13px; }
+.batting-leaderboard-table thead { background: #f2f5f3; color: var(--color-muted); font-size: 10px; text-transform: uppercase; }
+.batting-leaderboard-table th, .batting-leaderboard-table td { padding: 11px 8px; }
+.batting-leaderboard-table thead th:first-child { width: 52px; }
+.batting-leaderboard-table thead th:nth-last-child(-n+2) { width: 48px; text-align: right; }
+.batting-leaderboard-table tbody tr { border-bottom: 1px solid var(--color-rule); }
+.batting-leaderboard-table tbody th { overflow-wrap: anywhere; font-weight: 600; }
+.batting-leaderboard-table tbody th span { display: block; margin-top: 4px; font-size: 10px; font-weight: 400; color: var(--color-muted); }
+.batting-leaderboard-table td:first-child { color: var(--color-muted); font-weight: 600; }
+.batting-leaderboard-table td:nth-last-child(-n+2) { text-align: right; }
+.batting-leaderboard-table td:nth-last-child(2) { font-weight: 700; }
+.batting-leaderboard-empty { padding: 16px; color: var(--color-muted); font-size: 13px; }
+
+@media (width < 48rem) {
+  /* Shared mobile shell: dark masthead, white navigation, then the match. */
+  :root { scroll-padding-block: 76px 24px; }
+  main#match-main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .site-header > .wrap { min-height: 56px; padding-inline: 16px; }
+  .site-header .match-header-navigation { display: none; }
+  .site-header > .wrap > div:first-child { font-size: 16px; gap: 5px; }
+  .site-header > .wrap > div:first-child > svg { width: 28px; height: 28px; }
+  .site-header section[aria-label="Account"] > div { gap: 4px; flex-wrap: nowrap; }
+  .site-header section[aria-label="Account"] > div > button { min-height: 40px; padding-inline: 9px; font-size: 11px; white-space: nowrap; }
+  .mobile-section-navigation { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); min-height: 48px; background: white; padding-inline: 8px; }
+  .mobile-section-navigation :is(a,button) { display: flex; align-items: center; justify-content: center; min-height: 48px; padding-inline: 6px; color: var(--color-ink); font-size: 12px; font-weight: 600; text-decoration: none; }
+  .mobile-section-navigation :is(a,button):hover { background: var(--color-mint); }
+  .mobile-section-navigation :focus-visible { outline-offset: -3px; }
+
+  /* Shared score panel. Keep the real T20 data and supplied team crests. */
+  .match-carousel { margin: 22px 16px 0; }
+  .match-intro { margin-bottom: 16px; }
+  .match-eyebrow { font-size: 10px; letter-spacing: .025em; }
+  .match-eyebrow span { font-size: 10px; }
+  .match-intro h1 { margin-top: 10px; font-family: var(--font-sans); font-size: 24px; line-height: 1.2; letter-spacing: -.025em; }
+  .pinned-match { display: flex; flex-direction: column; min-height: 252px; padding: 12px 16px 0; border-radius: 8px; }
+  .pinned-match .fixture-meta { gap: 10px; margin-bottom: 14px; min-height: 32px; }
+  .pinned-match .fixture-innings { font-size: 12px; }
+  .pinned-match .status { padding: 4px 9px; font-size: 10px; line-height: 1.2; }
+  .pinned-match .fixture-info { width: 32px; height: 32px; position: relative; }
+  .pinned-match .fixture-info::before { content: ""; position: absolute; inset: -6px; }
+  .live-teams { flex: 1; padding-bottom: 28px; }
+  .live-teams > div { padding-right: 12px; }
+  .live-teams > div + div { padding-left: 16px; }
+  .team-heading { align-items: center; gap: 7px; font-size: 12px; line-height: 1.4; }
+  .team-heading img { width: 18px; height: 18px; }
+  .team-score { margin-top: 8px; gap: 4px; }
+  .team-score strong { font-family: var(--font-sans); font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
+  .team-score span { width: 100%; font-size: 11px; line-height: 1.6; }
+  .team-state { font-size: 10px; margin-top: 7px; }
+  .team-waiting { font-size: 20px; }
+  .score-footer { margin-inline: -16px; padding: 15px 16px 17px; gap: 6px; background: #ffffff0d; }
+  .score-footer .fixture-summary { font-size: 12px; line-height: 1.5; }
+  .fixture-rates { font-size: 11px; width: 100%; gap: 4px 12px; }
+  .fixture-rates > div { gap: 4px; }
+  .sample-fixtures { margin: 0 16px; }
+  .sample-fixtures > summary { padding-block: 10px; font-size: 11px; }
+  .fixture-details:not([hidden]) { padding-inline: 16px; }
+
+  /* All four tabs stay directly under the score and are usable without a bottom bar. */
+  .match-workspace { margin-inline: 16px; overflow: visible; border-radius: 0; background: transparent; }
+  .match-tablist { display: grid; grid-template-columns: 1.25fr .9fr 1.1fr .9fr; border: 0; border-radius: 6px 6px 0 0; background: white; }
+  .match-tablist button { min-height: 48px; gap: 0; padding: 8px 4px; font-size: 10px; line-height: 1.35; font-weight: 600; text-transform: capitalize; }
+  .match-tablist button[aria-selected="true"] { background: var(--color-mint); border-bottom-color: var(--color-grass); }
+  .match-tab-prefix { display: none; }
+  .match-panel { margin: 0; min-width: 0; }
+  .match-panel > .panel { border: 0; border-radius: 0 0 6px 6px; }
+  .match-panel-heading { padding: 20px 16px 14px; flex-wrap: nowrap; align-items: center; }
+  .match-panel-heading h2 { font-family: var(--font-sans); font-size: 18px; line-height: 1.35; min-width: 0; }
+  .match-panel-heading > span { flex-shrink: 0; font-size: 10px; }
+
+  /* 1. Scorecard: clear innings headings and compact, lined batting tables. */
+  .scorecard-panel { min-height: 36rem; padding-bottom: 24px; background: white; border-radius: 0 0 6px 6px; }
+  .scorecard-innings { padding: 0 16px 28px; }
+  .scorecard-team-heading { gap: 8px; align-items: baseline; font-size: 15px; }
+  .scorecard-team-heading > span { font-size: 11px; line-height: 1.6; }
+  .scorecard-table { table-layout: fixed; border-collapse: collapse; font-size: 12px; margin-top: 12px; }
+  .scorecard-table thead { background: #f2f5f3; text-transform: uppercase; font-size: 10px; }
+  .scorecard-table thead th { padding: 10px 6px; font-weight: 600; }
+  .scorecard-table thead th:first-child { width: 58%; text-align: left; padding-left: 9px; }
+  .scorecard-table tbody th, .scorecard-table tbody td { padding: 11px 6px; font-size: 12px; line-height: 1.5; }
+  .scorecard-table tbody th { padding-left: 9px; font-weight: 400; }
+  .scorecard-table tr { border-color: var(--color-rule); }
+  .scorecard-data-note { margin-top: 14px; padding: 16px; font-size: 10px; line-height: 1.6; }
+
+  /* 2. Batting leaders first; retain the fan leaderboard and prediction form below. */
+  .leaderboard-panel { overflow: hidden; }
+  .batting-leaderboard { min-height: 330px; padding-bottom: 8px; }
+  .batting-leaderboard-table { font-size: 12px; }
+  .batting-leaderboard-table thead th:first-child { width: 42px; }
+  .batting-leaderboard-table thead th:nth-last-child(-n+2) { width: 42px; }
+  .batting-leaderboard-table th, .batting-leaderboard-table td { padding: 12px 7px; }
+  .batting-leaderboard-table tbody th { line-height: 1.5; }
+  .fan-leaderboard { padding-bottom: 16px; }
+  .fan-leaderboard-table { width: calc(100% - 32px); margin-inline: 16px; font-size: 12px; }
+  .fan-leaderboard-table thead { position: static; background: #f2f5f3; font-size: 10px; text-transform: uppercase; }
+  .fan-leaderboard-table thead th { padding: 10px 8px; }
+  .fan-leaderboard-table thead th:first-child { width: 46px; }
+  .fan-leaderboard-table td { padding: 14px 8px; }
+  .fan-leaderboard-table tbody th { padding-block: 14px; }
+
+  /* 3. Live chat: initials, author/time, and clean text instead of speech bubbles. */
+  .match-panel .chat-panel { margin: 0; padding: 0 16px 20px; border: 0; border-radius: 0 0 6px 6px; box-shadow: none; background: white; }
+  .chat-heading { min-height: 54px; padding: 18px 0 14px; gap: 10px; border-bottom: 1px solid var(--color-rule); background: white; }
+  .chat-heading h2 { font-size: 18px; font-weight: 700; color: var(--color-ink); }
+  .chat-heading-label { padding: 0; border: 0; border-radius: 0; background: none; color: var(--color-muted); font-size: 10px; font-weight: 400; }
+  .chat-stream { height: clamp(18rem,43dvh,28rem); overscroll-behavior: auto; scrollbar-width: thin; }
+  .chat-stream > div > p { padding-inline: 0; font-size: 11px; }
+  .chat-stream [aria-label="Sample conversation"] > p { padding-inline: 0; font-size: 10px; }
+  .chat-message { display: grid; grid-template-columns: 34px minmax(0,1fr); align-items: start; gap: 12px; margin: 0; padding: 18px 0; border: 0; }
+  .chat-message::before { display: none; }
+  .chat-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #eef3dc; color: #4b5834; font-size: 10px; font-weight: 700; }
+  .chat-message-body { min-width: 0; }
+  .chat-message-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+  .chat-message-name { flex-basis: 100%; margin: 0; color: var(--color-ink); font-size: 12px; font-weight: 650; }
+  .chat-message-meta time { color: var(--color-muted); font-family: var(--font-sans); font-size: 10px; }
+  .chat-message-label { padding: 1px 4px; border: 0; border-radius: 2px; background: var(--color-mint); color: var(--color-pitch); font-size: 8px; }
+  .chat-message-text { margin-top: 7px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13px; line-height: 1.5; color: var(--color-ink); }
+  .chat-composer, .chat-guest { padding: 18px 0 0; margin-top: 8px; border-top: 1px solid var(--color-rule); }
+  .chat-compose-row { gap: 10px; align-items: stretch; }
+  .chat-input { min-height: 44px; border: 1px solid transparent; border-radius: 6px; background: #f3f5f4; padding: 12px; font-size: 16px; }
+  .chat-send { display: flex; justify-content: center; align-items: center; width: 68px; min-height: 44px; height: auto; border-radius: 6px; background: var(--color-lime); color: var(--color-ink); }
+  .chat-send > svg { display: none; }
+  .chat-send-label { display: inline; font-size: 12px; font-weight: 650; }
+  .chat-send:disabled { background: #e7ebdf; color: #6c7667; }
+  .chat-compose-meta { font-size: 10px; margin-top: 6px; }
+  .chat-guest { font-size: 12px; gap: 8px; }
+  .chat-guest button { padding-inline: 8px; font-size: 11px; }
+
+  /* 4. Commentary and the player-context surface are separate mobile panels. */
+  .commentary-layout { padding: 0; gap: 16px; background: var(--color-canvas); }
+  .commentary-panel { padding: 18px 16px 24px; border-radius: 0 0 6px 6px; background: white; }
+  .commentary-heading { gap: 6px; padding-bottom: 8px; }
+  .commentary-heading h2 { font-size: 17px; line-height: 1.35; }
+  .commentary-connection { padding: 2px 5px; font-size: 9px; }
+  .commentary-tools { gap: 4px; }
+  .commentary-tools button { font-size: 10px; min-height: 40px; padding-inline: 4px; }
+  .commentary-tools button > svg { width: 13px; height: 13px; }
+  .commentary-overs { height: clamp(22rem,51dvh,34rem); min-height: 22rem; }
+  .innings-heading { padding: 10px 0 6px; font-size: 9px; }
+  .current-over { min-height: 28px; font-size: 10px; }
+  .over-heading { font-size: 10px; border-radius: 3px; min-height: 36px; padding-inline: 8px; }
+  .delivery { grid-template-columns: 30px 26px minmax(0,1fr); gap: 5px 10px; padding: 16px 0; }
+  .delivery-number { font-size: 11px; padding-top: 2px; }
+  .delivery > .badge { width: 26px; height: 26px; font-size: 11px; border-radius: 5px; }
+  .delivery-copy strong, .delivery-line { font-size: 11px; line-height: 1.5; }
+  .delivery-copy strong { color: var(--color-muted); font-weight: 400; }
+  .delivery-line { color: var(--color-muted); }
+  .delivery-event { font-size: 12px; line-height: 1.4; gap: 4px 6px; margin-bottom: 4px; }
+  .delivery-event > span:first-child { color: var(--color-ink); }
+  .delivery-batter-mobile { display: inline; }
+  .delivery[aria-current="true"] { padding-left: 0; box-shadow: none; background: white; }
+  .delivery[aria-current="true"] .delivery-event { font-weight: 750; }
+  .delivery[aria-current="true"] .delivery-line { font-size: 12px; color: var(--color-ink); }
+  .latest-label { font-size: 9px; margin-bottom: 4px; }
+  .delivery-partner, .delivery-time-desktop { display: none; }
+  .delivery-details-mobile { display: block; grid-column: 3; font-size: 10px; color: var(--color-muted); line-height: 1.6; }
+  .delivery-details-mobile > summary { cursor: pointer; min-height: 24px; padding-block: 4px; width: fit-content; }
+  .delivery-details-mobile > time { display: block; text-align: left; font-size: 10px; }
+  .match-context { display: block; padding: 20px 16px; background: white; border-radius: 6px; }
+  .match-context h3 { font-size: 11px; letter-spacing: 0; margin-bottom: 12px; }
+  .context-players > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-block: 12px; }
+  .context-players dt { font-size: 10px; flex-shrink: 0; }
+  .context-players dd { text-align: right; font-size: 12px; }
+  .context-bowler, .match-context > section + section { border: 0; border-top: 1px solid var(--color-rule); padding: 14px 0 0; margin-top: 14px; }
+  .context-bowler p { font-size: 12px; }
+  .match-context > section + section { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .match-context > section + section h3 { margin-bottom: 0; }
+  .over-strip .badge { width: 24px; height: 24px; font-size: 11px; }
+  .context-note { font-size: 10px; margin-top: 12px; }
+
+  /* 5. Editorial dashboard: hero/teasers, fixtures, about, features, community. */
+  .cricket-about { margin-inline: 16px; margin-top: 18px; padding-top: 22px; }
+  .cricket-about-heading h2 { font-family: var(--font-sans); font-size: 24px; letter-spacing: -.025em; }
+  .cricket-about-heading > p, .about-disclosure { font-size: 11px; }
+  .cricket-about-layout { display: grid; grid-template-columns: minmax(0,1fr); grid-template-areas: "stories" "fixtures" "about" "feature" "join" "predictions"; gap: 16px; }
+  .about-main, .about-sidebar, .about-lower { display: contents; }
+  .story-mosaic { grid-area: stories; border-radius: 6px; }
+  .cricket-story--lead { min-height: 300px; }
+  .cricket-story--lead .story-open { padding: 20px 16px; }
+  .cricket-story--lead h3 { font-family: var(--font-sans); font-size: 25px; max-width: 18ch; line-height: 1.2; }
+  .cricket-story--lead .story-open > p { font-size: 12px; line-height: 1.6; }
+  .story-stack { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .cricket-story--compact { min-height: 132px; }
+  .cricket-story--compact .story-open { padding: 14px 12px; }
+  .cricket-story--compact h3 { font-family: var(--font-sans); font-size: 13px; line-height: 1.35; letter-spacing: -.01em; }
+  .cricket-story--compact .story-category { font-size: 8px; }
+  .cricket-story--compact .story-byline { font-size: 9px; gap: 4px; }
+  .sample-schedule { grid-area: fixtures; display: block; border-radius: 6px; overflow: hidden; }
+  .sample-schedule h3 { min-height: 44px; padding: 16px; font-size: 11px; text-transform: uppercase; }
+  .sample-schedule-row { padding: 16px; }
+  .sample-schedule-row + .sample-schedule-row { border-left: 0; }
+  .sample-pair { gap: 12px; margin-block: 14px; }
+  .sample-pair strong { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .sample-format { font-size: 10px; }
+  .sample-venue { font-size: 11px; }
+  .about-krikbuzz { grid-area: about; border-radius: 6px; padding: 20px 16px; }
+  .about-krikbuzz h3 { font-size: 21px; }
+  .about-krikbuzz > p:not(.about-eyebrow) { font-size: 13px; }
+  .about-krikbuzz > p:nth-of-type(2) { font-size: 15px; }
+  .cricket-story--feature { grid-area: feature; border-radius: 6px; min-height: 330px; }
+  .cricket-story--feature .story-open { padding: 180px 16px 20px; }
+  .cricket-story--feature h3 { font-family: var(--font-sans); font-size: 22px; }
+  .about-join { grid-area: join; border-radius: 6px; text-align: left; padding: 20px 16px; }
+  .about-join > svg { margin-inline: 0; }
+  .about-join h3 { font-size: 18px; }
+  .about-join button { min-height: 44px; padding-inline: 16px; border-radius: 22px; background: var(--color-lime); color: var(--color-ink); }
+  .about-predictions { grid-area: predictions; border-radius: 6px; padding: 22px 16px; }
+  .clubhouse-footer { margin-top: 22px; padding-bottom: 16px; }
+}
+
+@media (width < 23rem) {
+  .match-tablist button { font-size: 9px; padding-inline: 2px; }
+  .match-panel-heading { gap: 8px; }
+  .match-panel-heading h2 { font-size: 16px; }
+  .match-panel-heading > span { font-size: 9px; }
+  .team-heading { font-size: 11px; gap: 5px; }
+  .team-score strong { font-size: 26px; }
+  .chat-heading h2 { font-size: 17px; }
+  .delivery { gap: 5px 7px; }
+  .sample-pair strong { gap: 5px; font-size: 12px; }
+}
+
+/* Keep Ask match and both account actions in the mobile masthead. */
+@media (width < 48rem) {
+  .site-header > .wrap { gap: 4px; }
+  .site-header > .wrap > div:first-child { font-size: 14px; }
+  .site-header > .wrap > div:first-child > svg { width: 26px; height: 26px; }
+  .site-header .header-account { margin-left: 0; }
+  .site-header .header-account section[aria-label="Account"] > div > button { padding-inline: 6px; }
+}
+@media (width < 23rem) {
+  .site-header > .wrap { padding-inline: 12px; }
+  .site-header > .wrap > div:first-child .text-pitch { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

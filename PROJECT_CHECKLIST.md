@@ -1,5 +1,57 @@
 # Krikbuzz Live
 
+## Navbar Ask match sheet — verification deferred
+
+Move Ask match from the lower-page accordion into the masthead. Its source now
+uses a native modal dialog rendered outside the sticky header: a rounded mobile
+bottom sheet with a dimmed backdrop, grab-handle treatment, close control,
+four suggested-question rows, custom-question input and an arrow submit button.
+Desktop uses a centered dialog. The existing HTTP request, validation, pending,
+answer/refusal and error handling remain in the Ask component. Closing uses the
+native dialog close/Escape path and restores focus to the navigation trigger.
+
+Suggestions use the existing API's supported top-scorer, current run-rate,
+current-score and last-batter questions. The mockup's unsupported chase and
+next-batter prompts are not added to the server. No server contract changes,
+test runs, typechecks, builds, browser checks or service startups were performed.
+
+- [ ] Review the bottom sheet and masthead spacing at narrow mobile sizes.
+- [ ] Verify native dialog focus containment, close/Escape and trigger focus return.
+- [ ] Verify question submission, answers/refusals, errors and pending-state controls.
+- [ ] Run client checks when the user requests final verification.
+
+Source: `apps/web/src/features/ask/AskMatch.tsx`, new
+`apps/web/src/features/ask/askMatch.css`, `apps/web/src/app/MatchCentre.tsx`
+and `apps/web/src/app/mobile.css`.
+
+## Mobile Figma implementation — verification deferred
+
+The five supplied mobile frames have been applied to the UI source in order:
+scorecard, batting leaderboard, chat, commentary/context and the editorial
+dashboard. Shared changes add a white mobile section-navigation row, put the
+four match tabs directly beneath the score, remove the fixed bottom navigation
+on small screens and move the sample fixture disclosure below the match panels.
+The existing photos, fonts, account flows, fan standings and predictions remain.
+
+The new batting leaderboard reuses the scorecard's recorded runs and boundary
+counts for the displayed innings pair. Balls-faced figures and not-out markers
+from the mockups are not supplied or inferred. No server scoring, simulator,
+API or WebSocket code is changed by this mobile UI work.
+
+Per the user's explicit request, no tests, typechecks, builds, browser checks or
+service startups were run for this change. Earlier verification notes below
+describe previous UI versions and do not verify this mobile implementation.
+
+- [ ] Review all five mobile layouts, long names, table wrapping and photo crops.
+- [ ] Check keyboard/tab navigation, screen-reader labels and article/account dialogs.
+- [ ] Review desktop presentation after the shared component changes.
+- [ ] Run focused client tests, typechecks and the production build when requested.
+
+Primary source files: `apps/web/src/app/mobile.css`,
+`components/MobileSectionNavigation.tsx`, `features/scorecard/battingCards.ts`,
+`features/scorecard/BattingLeaderboard.tsx`, and the existing match tabs,
+scorecard, fan leaderboard, chat and commentary components under `apps/web/src`.
+
 ## Live navigation, typography and photography
 
 - [x] Open the match centre directly on Live. Remove the Matches tab, match list page and unused list of match IDs from client state. The client still reads `GET /api/matches` to select the requested match.

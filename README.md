@@ -2,6 +2,8 @@
 
 Krikbuzz Live is a real-time cricket match centre with a continuously looping T20 demo.
 
+For Railway deployment, start with [Step 1: local preparation](DEPLOYMENT.md).
+
 | Workspace | Intended stack |
 | --- | --- |
 | `apps/server` | Node.js, TypeScript, Express, native `ws`, PostgreSQL with Drizzle, Redis, Vitest, Supertest |

@@ -52,6 +52,7 @@ export function ChatComposer() {
         className="chat-input" />
       <button type="submit" disabled={!canSend} className="chat-send" aria-label={pending ? "Sending message" : "Send message"}>
         <Send size={18} aria-hidden="true" />
+        <span className="chat-send-label">Send</span>
       </button>
       </div>
       <div className="chat-compose-meta">

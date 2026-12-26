@@ -1,11 +1,17 @@
 {
   "name": "krikbuzz-live",
   "private": true,
+  "engines": {
+    "node": "26.13.1"
+  },
   "workspaces": [
     "apps/server",
     "apps/web"
   ],
   "scripts": {
+    "build": "npm run build --workspace @krikbuzz/web",
+    "start": "npm start --workspace @krikbuzz/server",
+    "db:migrate": "npm run db:migrate --workspace @krikbuzz/server",
     "dev": "npm run dev --workspace @krikbuzz/web",
     "dev:server": "npm run dev --workspace @krikbuzz/server",
     "test": "npm run test --workspaces --if-present",

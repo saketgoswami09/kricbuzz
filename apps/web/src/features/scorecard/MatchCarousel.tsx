@@ -72,11 +72,14 @@ function SampleCard({ fixture }: { fixture: SampleFixture }) {
 export function MatchCarousel(props: ComponentProps<typeof ScoreCard>) {
   return <section className="match-carousel" aria-label="Match cards">
     <ScoreCard {...props} />
-    <details className="sample-fixtures">
-      <summary>Sample fixtures &amp; results <span>Illustrative only</span></summary>
-      <FixtureCarousel />
-    </details>
   </section>;
+}
+
+export function SampleFixtureBrowser() {
+  return <details className="sample-fixtures">
+    <summary>Sample fixtures &amp; results <span>Illustrative only</span></summary>
+    <FixtureCarousel />
+  </details>;
 }
 
 function FixtureCarousel() {

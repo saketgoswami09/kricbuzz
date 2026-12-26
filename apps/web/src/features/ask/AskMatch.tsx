@@ -1,16 +1,29 @@
-import { ChevronDown, MessageCircleQuestion } from "lucide-react";
+import { ArrowUp, ArrowUpRight, MessageCircleQuestion, X } from "lucide-react";
+import { createPortal } from "react-dom";
 import { matchPath } from "../../match/match";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import "./askMatch.css";
 
 const examples = [
-  "What's the current score?", "What is the run rate?", "Who bowled the last ball?", "Who is the top scorer?"
+  "Who is the top scorer?", "What is the run rate?", "What's the current score?", "Who faced the last ball?"
 ];
 
-export function AskMatch() {
+export function AskMatch({ disabled = false }: { disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string }>();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
+
+  function closed() {
+    setOpen(false);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  }
 
   async function ask(value: string) {
     if (pending) return;
@@ -42,46 +55,61 @@ export function AskMatch() {
     }
   }
 
-  return (
-    <div className="max-md:mx-3">
-      <button id="ask-title" aria-expanded={open} aria-controls="match-questions"
-        className="action w-full gap-2" onClick={event => {
-          setOpen(!open);
-          const button = event.currentTarget;
-          if (!open) requestAnimationFrame(() => button.scrollIntoView?.({ block: "start" }));
-        }}>
-        <MessageCircleQuestion size={19} aria-hidden="true" />
-        Ask the match
-        <ChevronDown size={16} aria-hidden="true" className={open ? "rotate-180" : ""} />
+  return <>
+      <button ref={trigger} id="ask-title" type="button" aria-expanded={open}
+        aria-haspopup="dialog" aria-controls="match-questions" disabled={disabled}
+        className="ask-match-trigger" onClick={() => setOpen(true)}>
+        <MessageCircleQuestion size={17} aria-hidden="true" />
+        Ask match
       </button>
-      <section id="match-questions" hidden={!open} className="panel mt-2" aria-labelledby="ask-title">
-      <form className="space-y-3 p-4 text-sm" onSubmit={event => {
+      {open && createPortal(
+      <dialog ref={dialog} id="match-questions" className="ask-match-sheet"
+        aria-labelledby="ask-sheet-title" aria-describedby="ask-sheet-subtitle" onClose={closed}>
+        <span className="ask-sheet-handle" aria-hidden="true" />
+        <header className="ask-sheet-header">
+          <div>
+            <h2 id="ask-sheet-title"><MessageCircleQuestion size={21} aria-hidden="true" />Ask match</h2>
+            <p id="ask-sheet-subtitle">Your match companion</p>
+          </div>
+          <button type="button" className="ask-sheet-close" aria-label="Close Ask match" autoFocus
+            onClick={() => dialog.current?.close()}><X size={20} aria-hidden="true" /></button>
+        </header>
+      <form className="ask-sheet-form" onSubmit={event => {
         event.preventDefault();
         void ask(draft);
       }}>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <p className="font-semibold text-muted sm:col-span-2">Try a question</p>
+        <div className="ask-sheet-intro">
+          <h3>Ask about this match</h3>
+          <p>Get quick answers using the current match data.</p>
+        </div>
+        <div className="ask-sheet-examples" role="group" aria-label="Suggested match questions">
           {examples.map(question => (
             <button key={question} type="button" disabled={pending} onClick={() => void ask(question)}
-              className="block min-h-11 w-full text-left text-pitch rounded-lg border border-rule px-3 hover:bg-mint disabled:opacity-60">
-              {question}
+              className="ask-sheet-example">
+              <span>{question}</span><ArrowUpRight size={17} aria-hidden="true" />
             </button>
           ))}
         </div>
-        <label htmlFor="ask-question" className="block font-medium">Question about this innings</label>
-        <textarea id="ask-question" rows={2} value={draft} readOnly={pending} onChange={event => {
+        <label htmlFor="ask-question" className="sr-only">Question about this innings</label>
+        <div className="ask-sheet-compose">
+        <textarea id="ask-question" rows={1} value={draft} readOnly={pending}
+          placeholder="Ask your own question…" aria-describedby="ask-sheet-note" onChange={event => {
           setDraft(event.target.value);
           setFeedback(undefined);
-        }} className="field resize-y" />
-        <button type="submit" disabled={pending}
-          className="action">
-          Ask
+        }} className="ask-sheet-input" />
+        <button type="submit" disabled={pending} className="ask-sheet-submit"
+          aria-label={pending ? "Asking the match" : "Ask question"}>
+          <ArrowUp size={20} aria-hidden="true" />
         </button>
-        {pending && <p role="status" className="text-muted">Asking…</p>}
-        {feedback && <p role={feedback.error ? "alert" : "status"}
-          className={feedback.error ? "notice" : "rounded-md bg-mint p-3 wrap-anywhere text-ink"}>{feedback.text}</p>}
+        </div>
+        {pending && <p role="status" className="ask-sheet-status">Asking…</p>}
+        {feedback && <div role={feedback.error ? "alert" : "status"}
+          className="ask-sheet-response" data-error={feedback.error || undefined}>
+          <h3>{feedback.error ? "Couldn’t get an answer" : "Match answer"}</h3>
+          <p>{feedback.text}</p>
+        </div>}
+        <p id="ask-sheet-note" className="ask-sheet-note">Answers are based on the stored match data.</p>
       </form>
-      </section>
-    </div>
-  );
+      </dialog>, document.body)}
+  </>;
 }

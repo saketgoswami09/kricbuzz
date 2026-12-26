@@ -64,6 +64,13 @@
       "when": 1798271237375,
       "tag": "0008_international_demo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798275354728,
+      "tag": "0009_wicket_subscriptions",
+      "breakpoints": true
     }
   ]
 }

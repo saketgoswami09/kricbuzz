@@ -5,6 +5,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
 import type { PublishBall } from "./ballEvents.js";
 import type { PublishCommentary } from "./commentary.js";
+import type { NotifyWicket } from "./push.js";
 import { computeScore, countsAsWicket } from "./computeScore.js";
 import { recoverInnings } from "./matchInnings.js";
 import { balls, matches } from "./schema.js";
@@ -43,7 +44,7 @@ async function recoverState(tx: NodePgDatabase, matchId: string, innings: number
 }
 
 export function createSimulatorRunner(pool: Pool, options: {
-  matchId?: string; seed?: number; publish?: PublishBall; comment?: PublishCommentary
+  matchId?: string; seed?: number; publish?: PublishBall; comment?: PublishCommentary; notify?: NotifyWicket
 } = {}) {
   const matchId = options.matchId ?? "demo";
   const seed = options.seed ?? 1;
@@ -83,6 +84,16 @@ export function createSimulatorRunner(pool: Pool, options: {
       } catch (error) {
         console.warn("Ball committed but notification failed", error);
       }
+      const notify = options.notify;
+      if (notify && countsAsWicket(result.saved)) {
+        setImmediate(async () => {
+          try {
+            await notify(result.saved);
+          } catch {
+            console.warn("Wicket alerts unavailable", matchId, result.seq);
+          }
+        });
+      }
       // Only the writer of the unique (matchId, seq) row schedules commentary.
       // Redis hints, replay and recovery never start another generation.
       const comment = options.comment;
@@ -101,9 +112,9 @@ export function createSimulatorRunner(pool: Pool, options: {
 }
 
 export async function runSimulator(
-  pool: Pool, signal: AbortSignal, publish: PublishBall, comment: PublishCommentary, matchId = "demo"
+  pool: Pool, signal: AbortSignal, publish: PublishBall, comment: PublishCommentary, matchId = "demo", notify?: NotifyWicket
 ): Promise<void> {
-  const runner = createSimulatorRunner(pool, { publish, comment, matchId });
+  const runner = createSimulatorRunner(pool, { publish, comment, matchId, notify });
   let nextDue = performance.now();
   while (!signal.aborted) {
     await runner.tick();

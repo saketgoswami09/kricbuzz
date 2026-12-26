@@ -10,21 +10,25 @@ import { createBallStore, parseSince } from "./ballStore.js";
 import { chatRouter, type ChatServices } from "./chat.js";
 import { createCommentaryPublisher } from "./commentary.js";
 import { predictionsRouter } from "./predictions.js";
+import { pushRouter, type createPush } from "./push.js";
 import { createSimulatorRunner, MatchNotFoundError } from "./simulatorRunner.js";
 
-export function createApp(pool: Pool, publish?: PublishBall, services: Partial<ChatServices> & { webRoot?: string } = {}) {
+export function createApp(pool: Pool, publish?: PublishBall, services: Partial<ChatServices> & {
+  webRoot?: string; push?: ReturnType<typeof createPush>
+} = {}) {
   const app = express();
   const db = drizzle(pool);
   const store = createBallStore(db);
   const comment = services.redis && createCommentaryPublisher(services.redis, services.llm);
 
   app.use("/api/auth", authRouter(db));
+  app.use("/api/matches", pushRouter(pool, services.push, services.redis));
   app.use("/api/matches", predictionsRouter(db));
   app.use("/api/matches", chatRouter(db, services.redis ? { redis: services.redis, llm: services.llm } : undefined));
   app.post("/api/matches/:id/ask", jsonBody, askHandler(store, services.llm));
 
   app.post<{ id: string }>("/api/matches/:id/simulate", requireAuth(db, "admin"), async (req, res) => {
-    const runner = createSimulatorRunner(pool, { matchId: req.params.id, publish, comment });
+    const runner = createSimulatorRunner(pool, { matchId: req.params.id, publish, comment, notify: services.push?.notify });
     try {
       res.json(await runner.tick());
     } catch (error) {

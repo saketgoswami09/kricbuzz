@@ -68,6 +68,13 @@ export const balls = pgTable("balls", {
   index("balls_match_over_idx").on(table.matchId, table.innings, table.over, table.seq)
 ]);
 
+export const wicketSubscriptions = pgTable("wicket_subscriptions", {
+  matchId: text("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull(),
+  auth: text("auth").notNull(),
+  p256dh: text("p256dh").notNull()
+}, table => [primaryKey({ columns: [table.matchId, table.endpoint] })]);
+
 export const chatMessages = pgTable("chat_messages", {
   id: serial("id").primaryKey(),
   matchId: text("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),

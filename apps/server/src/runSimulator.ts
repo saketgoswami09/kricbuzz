@@ -4,6 +4,7 @@ import { createCommentaryPublisher } from "./commentary.js";
 import { createLlmClient } from "./llm.js";
 import { loadLlmEnv } from "./llmEnv.js";
 import { runSimulator } from "./simulatorRunner.js";
+import { createPush } from "./push.js";
 
 const pool = new Pool({
   connectionString: process.env.KRIKBUZZ_DATABASE_URL ?? "postgres://krikbuzz:krikbuzz@127.0.0.1:54321/krikbuzz"
@@ -18,7 +19,8 @@ process.once("SIGTERM", () => controller.abort());
 try {
   const llm = createLlmClient(loadLlmEnv(process.env));
   const comment = createCommentaryPublisher(publisher, llm, { dailyLimit: 80 });
-  await runSimulator(pool, controller.signal, ballPublisher(publisher), comment);
+  const push = createPush(pool, process.env);
+  await runSimulator(pool, controller.signal, ballPublisher(publisher), comment, "demo", push?.notify);
 } finally {
   publisher.destroy();
   await pool.end();

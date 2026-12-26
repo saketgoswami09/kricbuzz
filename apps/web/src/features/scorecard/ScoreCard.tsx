@@ -1,4 +1,5 @@
 import { Info, X } from "lucide-react";
+import { WicketAlerts } from "../alerts/WicketAlerts";
 import { useState } from "react";
 import { labels } from "../../components/Status";
 import type { MatchState } from "../../match/followDemo";
@@ -64,7 +65,8 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
           {labels[state.connection]}
         </span>
         <span className="fixture-innings">{inningsLabel(shownInnings)}</span>
-        <button className="fixture-info" aria-label="Match details" aria-expanded={expanded}
+          <WicketAlerts />
+          <button className="fixture-info" aria-label="Match details" aria-expanded={expanded}
           title={expanded ? "Hide recent balls" : "Show recent balls and commentary"}
           aria-controls="delivery-details" onClick={() => setExpanded(!expanded)}>
           {expanded ? <X size={17} /> : <Info size={16} />}

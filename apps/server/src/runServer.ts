@@ -9,6 +9,7 @@ import { attachBallHub } from "./ballHub.js";
 import { createBallStore } from "./ballStore.js";
 import { createLlmClient } from "./llm.js";
 import { loadLlmEnv } from "./llmEnv.js";
+import { createPush } from "./push.js";
 
 const webRoot = process.env.NODE_ENV === "production"
   ? fileURLToPath(new URL("../../web/dist/", import.meta.url)) : undefined;
@@ -21,7 +22,8 @@ const pool = new Pool({
 });
 const publisher = createBallRedis();
 const llm = createLlmClient(loadLlmEnv(process.env));
-const server = createServer(createApp(pool, ballPublisher(publisher), { redis: publisher, llm, webRoot }));
+const push = createPush(pool, process.env);
+const server = createServer(createApp(pool, ballPublisher(publisher), { redis: publisher, llm, webRoot, push }));
 const stopHub = attachBallHub(server, createBallStore(drizzle(pool)), { subscriber: createBallRedis() });
 server.listen(Number(process.env.PORT ?? 3000), "0.0.0.0");
 

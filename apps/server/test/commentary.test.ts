@@ -12,6 +12,46 @@ const fallback = "B to A, no-ball, 1 run.";
 
 afterEach(() => vi.useRealTimers());
 
+it("reuses only the wording choice for equivalent simulator outcomes and renews the daily budget", async () => {
+  vi.useFakeTimers();
+  const llm = fakeLlm();
+  llm.commentary.mockImplementation(async lines => ({ text: lines[1] }));
+  const publish = vi.fn().mockResolvedValue(1);
+  const comment = createCommentaryPublisher({ publish }, llm, { dailyLimit: 2 });
+  await comment(ball);
+  await comment({ ...ball, seq: 18, batter: "D", bowler: "E" });
+  expect(llm.commentary).toHaveBeenCalledTimes(1);
+  expect(publish).toHaveBeenLastCalledWith("krikbuzz:commentary",
+    JSON.stringify({ matchId: "test", seq: 18, text: "No-ball, 1 run as D faces E." }));
+  await comment({ ...ball, seq: 19, wicketType: "run_out" });
+  expect(llm.commentary).toHaveBeenCalledTimes(2);
+  await comment({ ...ball, seq: 20, runsBat: 2 });
+  expect(llm.commentary).toHaveBeenCalledTimes(2);
+  expect(publish).toHaveBeenLastCalledWith("krikbuzz:commentary",
+    JSON.stringify({ matchId: "test", seq: 20, text: "B to A, no-ball, 3 runs." }));
+  await vi.advanceTimersByTimeAsync(86_400_000);
+  await comment({ ...ball, seq: 21 });
+  expect(llm.commentary).toHaveBeenCalledTimes(3);
+});
+
+it("keeps publishing locally during provider cooldown and retries without caching failures", async () => {
+  vi.useFakeTimers();
+  const llm = fakeLlm();
+  llm.commentary.mockRejectedValueOnce(new Error("rate limited"));
+  const publish = vi.fn().mockResolvedValue(1);
+  const comment = createCommentaryPublisher({ publish }, llm, { dailyLimit: 3 });
+  await comment(ball);
+  await vi.advanceTimersByTimeAsync(2750);
+  await comment({ ...ball, seq: 18 });
+  expect(llm.commentary).toHaveBeenCalledTimes(1);
+  expect(publish).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(900_000);
+  await comment({ ...ball, seq: 19 });
+  await comment({ ...ball, seq: 20 });
+  expect(llm.commentary).toHaveBeenCalledTimes(2);
+  expect(publish).toHaveBeenCalledTimes(4);
+});
+
 it("identifies a free hit without announcing a disallowed wicket", async () => {
   const publish = vi.fn().mockResolvedValue(1);
   await createCommentaryPublisher({ publish })({

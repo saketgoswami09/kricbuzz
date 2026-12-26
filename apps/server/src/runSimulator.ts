@@ -17,7 +17,8 @@ process.once("SIGTERM", () => controller.abort());
 
 try {
   const llm = createLlmClient(loadLlmEnv(process.env));
-  await runSimulator(pool, controller.signal, ballPublisher(publisher), createCommentaryPublisher(publisher, llm));
+  const comment = createCommentaryPublisher(publisher, llm, { dailyLimit: 80 });
+  await runSimulator(pool, controller.signal, ballPublisher(publisher), comment);
 } finally {
   publisher.destroy();
   await pool.end();

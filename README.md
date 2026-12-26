@@ -275,6 +275,12 @@ Groq can select one of those exact lines. Missing configuration, an invalid
 reply, a provider error or a three-second timeout selects the first verified
 line locally. There is no model retry for commentary.
 
+The continuous simulator reuses the selected phrasing by outcome for up to
+24 hours. It rebuilds the line with the current ball's players and facts.
+Each process allows up to 80 requests per 24-hour window and pauses new
+requests for 15 minutes after a failed selection. During a pause or after
+the budget runs out, uncached outcomes still get a verified local line.
+
 The writer publishes the line on `krikbuzz:commentary`. Each server forwards
 it only to that match's sockets. If a line arrives before its ball finishes
 loading, the hub holds it until the ball is sent. Each socket can hold up to

@@ -1,7 +1,32 @@
+# Dependencies and build output
 node_modules/
 dist/
 coverage/
+*.tsbuildinfo
+
+# Local environment and service configuration
 .env
 .env.*
 !.env.example
-*.tsbuildinfo
+.neon
+.railway/
+.aws/
+.codex/
+
+# Private keys and certificate bundles
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Database backups (keep Drizzle SQL migrations in Git)
+*.dump
+*.backup
+
+# Logs and internal evaluation notes
+*.log
+/EVALUATION_READINESS.md
+
+# Operating system metadata
+.DS_Store
+Thumbs.db

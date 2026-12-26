@@ -27,6 +27,8 @@ Ask before changing this contract. Match-scoped HTTP routes below use the prefix
 | `POST …/chat` | Accept `{text}`. Limit to five messages per ten seconds. Return HTTP 422 for abusive text. |
 | `POST …/ask` | Accept `{question}` and return `{"answer":"..."}`. |
 | `POST …/simulate` | Require the admin role on the server. |
+| `GET …/push` | Return `{"publicKey":"..."}` for Web Push, or 503 when unconfigured. |
+| `POST …/push`, `DELETE …/push` | Accept the browser's PushSubscription JSON to enable or disable wicket alerts for this match. Return 204. |
 
 Both auth endpoints return `{"token":"...","user":{...}}`. Use Bearer authentication.
 

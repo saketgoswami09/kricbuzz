@@ -12,6 +12,10 @@ flowchart LR
   Writer -->|Transaction| DB[(PostgreSQL)]
   Writer -->|After commit| Redis[(Redis)]
   Writer -->|Async| Line[Commentary]
+  Writer -->|Committed wicket| Push[Web Push sender]
+  Push -->|Encrypted alert| Provider[Browser push service]
+  Provider --> Worker[Service worker]
+  Worker -->|Notification click| Fan
   Line --> Redis
   Line -->|Line selection| AI[Groq]
   Web -->|Ask and moderation| AI
@@ -22,7 +26,7 @@ flowchart LR
 
 ## Data model
 
-The [Drizzle schema](apps/server/src/schema.ts) defines six tables.
+The [Drizzle schema](apps/server/src/schema.ts) defines seven tables.
 
 | Table | Identity and purpose |
 | --- | --- |
@@ -32,6 +36,7 @@ The [Drizzle schema](apps/server/src/schema.ts) defines six tables.
 | `balls` | Unique pair of match ID and sequence. Stores innings, zero-based over, players, runs, extras, legality and dismissal details. |
 | `predictions` | One bucket per match, innings, zero-based over and user. Points derive from completed overs. |
 | `chat_messages` | Message ID, match ID, user ID, approved text and timestamp. Live delivery has no history feed. |
+| `wicket_subscriptions` | Match ID and browser endpoint form the primary key. The auth secret and public encryption key belong to the device. |
 
 ## From delivery to scoreboard
 
@@ -62,6 +67,19 @@ missed ball notifications, including the last one before a disconnect.
 Chat and commentary can be lost during outages. The UI matches late
 commentary to the ball by sequence.
 
+## Background wicket alerts
+
+Only the transaction writer schedules [push delivery](apps/server/src/push.ts)
+after publishing a scored wicket. Redis fan-out and reconnects cannot
+schedule a second alert. The worker tags notifications by match and sequence.
+PostgreSQL stores subscriptions independently of login sessions. The API
+accepts only recognized HTTPS push hosts. Both writers use the same VAPID
+identity, and provider responses 404 and 410 retire expired devices.
+
+Delivery is best effort. Each wicket uses batches of 16 requests with a
+60-second provider TTL. A writer restart can lose pending sends. A larger
+audience would warrant a durable job queue with per-device deduplication.
+
 ## AI boundaries
 
 [Ask](apps/server/src/ask.ts) maps supported questions to stored facts.
@@ -82,7 +100,7 @@ its own facts. A slow model can delay a line without delaying the ball.
   roughly 100 MB in a single burst. Measure write queues, event-loop delay
   and tail delivery latency. Spread sockets across instances and share
   serialized frames. Stagger reconnects to protect PostgreSQL from many
-  simultaneous replay queries. The [50-client run](EVALUATION_READINESS.md#live-realtime-evidence)
+  simultaneous replay queries. The [50-client run](README.md#feature-status)
   does not establish capacity at this scale.
 - **Durability.** Reading committed rows makes recovery straightforward.
   Polling adds database load and long histories make full replay expensive.

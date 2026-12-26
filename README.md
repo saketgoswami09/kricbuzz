@@ -2,7 +2,7 @@
 
 Krikbuzz Live is a real-time cricket match centre with a continuously looping T20 demo.
 
-[Watch the live demo](https://krikbuzzlive.up.railway.app/) · [Architecture](ARCHITECTURE.md) · [API contract](AGENTS.md#api-contract) · [Delivery measurements](EVALUATION_READINESS.md#live-realtime-evidence)
+[Watch the live demo](https://krikbuzzlive.up.railway.app/) · [Architecture](ARCHITECTURE.md) · [API contract](AGENTS.md#api-contract) · [Wicket alerts](#wicket-alerts)
 
 ## Local setup
 
@@ -47,12 +47,40 @@ directly when provisioning the admin.
 | Area | Status and limits |
 | --- | --- |
 | M1 · Auth | Signup, login, expiring Bearer sessions and server-side roles implemented. |
-| M2–M3 · Live match | Persisted balls, legal-ball scoring, live WebSockets and ordered replay implemented. The linked 50-client test is a sample from one location. |
+| M2–M3 · Live match | Persisted balls, legal-ball scoring, live WebSockets and ordered replay implemented. A 26 Dec 2026 sample measured 168–414 ms from row timestamp to receipt across 50 clients and 10 deliveries at one location. |
 | M4 · Predictions | First delivery locks the over. Completed overs score 10, 3 or 0 points on the leaderboard. |
 | M5 · Chat | Live match chat, Redis rate limiting and Groq moderation implemented. Local filtering alone can miss abuse during provider outages. |
 | M6 · Commentary and Ask | Each ball schedules a line. The simulator reuses AI wording choices by outcome. Ask supports a limited set of current-innings questions. |
 | M7 · UI | Responsive match centre with keyboard support. Full screen-reader and mobile coverage remains unverified. |
-| Optional | G1 supports two servers via Redis. G2 innings summaries, wicket push alerts, offline scorecards and voice questions are outside this release. |
+| Bonus · Wicket alerts | Opt-in Web Push supports background wicket notifications, including when the match tab is closed. |
+| Optional | G1 supports two servers via Redis. G2 innings summaries, offline scorecards and voice questions are outside this release. |
+
+## Wicket alerts
+
+Open the demo in a regular browser window over HTTPS or localhost. Select
+**Wicket alerts** beside the live badge and grant notification permission.
+You can close the tab. A new wicket triggers a notification with the ball,
+bowler, batter and dismissal. Tap it to return to the match. Choose
+**Alerts on** to stop alerts for this match on this browser.
+
+Alerts are device-specific and work without login. Browser and OS push
+support, permissions and power settings affect delivery. The control is
+hidden when the browser lacks the required APIs. Private browsing may
+disable push. On iPhone, open the site from the Home Screen.
+
+For a new deployment, run `npm run db:migrate` through migration
+`0009_wicket_subscriptions`. Generate one VAPID pair in a private terminal
+with `npm exec -- web-push generate-vapid-keys`. Set `VAPID_PUBLIC_KEY`,
+`VAPID_PRIVATE_KEY` and a contact URL or mailto URI in `VAPID_SUBJECT`
+in **both** the web and simulator process environments. Keep the same keys
+across restarts. Never commit them or put the private key in the web bundle.
+Restart both services. Without configuration the push endpoint returns 503
+and the match still runs.
+
+`GET /api/matches/:id/push` returns the public key. POST the browser's
+subscription JSON to the same route to enable alerts. DELETE with that
+same body disables them. Both writes return 204. New registrations are
+limited to 30 requests per minute per client IP. Replay never sends alerts.
 
 ## AI usage log
 
@@ -62,6 +90,7 @@ directly when provisioning the admin.
 | Ask · `answerQuestion` | The server queries PostgreSQL first. It accepts only exact candidate answers and refuses unsupported questions before calling Groq. |
 | Chat · `moderateChat` | A local filter runs first. Groq classifies remaining text as allow or block. Only approved messages are saved. |
 | 26 Dec 2026 · Codex submission review | Compared server routes with the brief, checked Git history and the live demo in a clean Chrome session, and drafted the setup and architecture notes. |
+| 26 Dec 2026 · Codex development | Implemented and tested Web Push subscriptions, wicket dispatch and the scorecard control. Notification text comes directly from the delivery. |
 
 | Workspace | Intended stack |
 | --- | --- |

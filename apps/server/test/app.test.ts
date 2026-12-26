@@ -60,6 +60,14 @@ describe("read-only match API", () => {
     return response.body.find((match: { id: string }) => match.id === id);
   }
 
+  it("uses India and Australia for the seeded demo without relabelling other matches", async () => {
+    expect(await matchFromApi("demo")).toMatchObject({
+      team1: "India", team2: "Australia",
+      inningsScores: [{ battingTeam: "India" }, { battingTeam: "Australia" }]
+    });
+    expect(await matchFromApi(otherId)).toMatchObject({ team1: "Mumbai Mariners", team2: "Delhi Falcons" });
+  });
+
   it("lists matches with metadata and a zero score when the current innings has no balls", async () => {
     await db.insert(balls).values(ball(1, { innings: 1, runsBat: 6 }));
     expect(await matchFromApi()).toMatchObject({

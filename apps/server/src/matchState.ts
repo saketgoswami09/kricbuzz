@@ -4,7 +4,7 @@ import type { BallRow } from "./types.js";
 
 type Delivery = BallRow & { innings: number; seq: number };
 type Teams = { team1: string; team2: string };
-export const demoTeams = { team1: "Mumbai Mariners", team2: "Delhi Falcons" };
+export const demoTeams = { team1: "India", team2: "Australia" };
 type Result = { type: "tie" } | { type: "win"; winner: string; runs: number } |
   { type: "win"; winner: string; wickets: number };
 

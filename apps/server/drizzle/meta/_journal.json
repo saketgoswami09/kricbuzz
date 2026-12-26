@@ -57,6 +57,13 @@
       "when": 1798173369345,
       "tag": "0007_strike_and_free_hit",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798271237375,
+      "tag": "0008_international_demo",
+      "breakpoints": true
     }
   ]
 }

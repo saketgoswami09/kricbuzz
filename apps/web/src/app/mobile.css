@@ -35,7 +35,7 @@
   .mobile-section-navigation :is(a,button):hover { background: var(--color-mint); }
   .mobile-section-navigation :focus-visible { outline-offset: -3px; }
 
-  /* Shared score panel. Keep the real T20 data and supplied team crests. */
+  /* Shared score panel. Keep the flags at their original aspect ratio. */
   .match-carousel { margin: 22px 16px 0; }
   .match-intro { margin-bottom: 16px; }
   .match-eyebrow { font-size: 10px; letter-spacing: .025em; }
@@ -51,7 +51,6 @@
   .live-teams > div { padding-right: 12px; }
   .live-teams > div + div { padding-left: 16px; }
   .team-heading { align-items: center; gap: 7px; font-size: 12px; line-height: 1.4; }
-  .team-heading img { width: 18px; height: 18px; }
   .team-score { margin-top: 8px; gap: 4px; }
   .team-score strong { font-family: var(--font-sans); font-size: 28px; font-weight: 700; line-height: 1.15; letter-spacing: -.025em; }
   .team-score span { width: 100%; font-size: 11px; line-height: 1.6; }

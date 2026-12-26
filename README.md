@@ -194,7 +194,7 @@ already holds the old names to see the updated history.
 | Field | Meaning |
 | --- | --- |
 | `id`, `status`, `createdAt`, `currentInnings` | Existing match metadata. The demo stays live and innings numbers increase across cycles. |
-| `team1`, `team2` | Persistent names in batting order. The demo uses Mumbai Mariners and Delhi Falcons. |
+| `team1`, `team2` | Persistent names in batting order. The simulated demo uses India and Australia. |
 | `battingTeam`, `bowlingTeam` | Teams for the active innings. The sides swap for the chase. |
 | `score` | Active innings' `runs`, `wickets`, `legalBalls`, `overs` and `runRate`. |
 | `inningsScores` | Two entries in batting order, each with `innings`, `battingTeam`, `bowlingTeam` and `score`. An unplayed innings starts at zero. |

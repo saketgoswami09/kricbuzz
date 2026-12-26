@@ -1,19 +1,12 @@
 import { Info, X } from "lucide-react";
 import { useState } from "react";
-import { demoTeams } from "../../../../server/src/matchState";
 import { labels } from "../../components/Status";
 import type { MatchState } from "../../match/followDemo";
 import { currentInnings, matchId } from "../../match/match";
 import { matchName } from "../../match/matchName";
 import { count, inningsLabel, outcome } from "../../match/presentation";
-import mumbaiCrest from "../../assets/mumbai-mariners.svg";
-import delhiCrest from "../../assets/delhi-falcons.svg";
-import { imageFor } from "../../assets/images";
-
-const crests = new Map([
-  [demoTeams.team1, imageFor("mumbai-mariners") ?? mumbaiCrest],
-  [demoTeams.team2, imageFor("delhi-falcons") ?? delhiCrest]
-]);
+import { CountryFlag } from "./CountryFlag";
+import { RunComparison } from "./RunComparison";
 
 export function SplitBar({ labels, values, description }: {
   labels: string[];
@@ -81,10 +74,9 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
         {inningsScores.map(side => {
           const active = side.innings === shownInnings;
           const score = active && !result ? current.score : side.score;
-          const crest = crests.get(side.battingTeam);
           return <div key={side.innings} role="group" aria-label={side.battingTeam + " score"} data-active={active}>
             <div className="team-heading">
-              {crest ? <img src={crest} alt="" width="26" height="26" /> : <span />}
+              <CountryFlag team={side.battingTeam} />
               <span className="wrap-anywhere">{side.battingTeam}</span>
             </div>
             {side.innings > shownInnings ? <p className="team-waiting">Yet to bat</p> : <div className="team-score">
@@ -95,6 +87,7 @@ export function ScoreCard({ state, current }: { state: MatchState; current: Retu
           </div>;
         })}
       </div>
+      <RunComparison balls={state.balls} current={current} />
       <div className="score-footer">
         <p className="fixture-summary">{summary}</p>
         <dl className="fixture-rates">

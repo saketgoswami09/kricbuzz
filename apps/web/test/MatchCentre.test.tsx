@@ -21,10 +21,10 @@ describe("match centre", () => {
   it("puts the live score first, ahead of the sample fixtures and results", () => {
     const html = render("live", [delivery]);
     expect(html).toContain('aria-label="Match cards"');
-    expect(html).toContain("Bangalore");
-    expect(html).toContain("Kennington Oval");
-    expect(html.indexOf("Demo match")).toBeLessThan(html.indexOf("Bangalore"));
-    expect(html.indexOf("Demo match")).toBeLessThan(html.indexOf("Kennington Oval"));
+    expect(html).toContain("Bengaluru");
+    expect(html).toContain("London");
+    expect(html.indexOf("Demo match")).toBeLessThan(html.indexOf("Bengaluru"));
+    expect(html.indexOf("Demo match")).toBeLessThan(html.indexOf("London"));
     expect(html).toContain("England won the match");
     expect(html).toContain("Sample fixture");
     expect(html).toContain("Sample result");
@@ -40,8 +40,8 @@ describe("match centre", () => {
   it("shows both scores and the chase equation, then the result until the next opening ball", () => {
     const chase = { ...delivery, id: 2, seq: 2, innings: 2, runsBat: 2 };
     const live = render("live", [delivery, chase]);
-    expect(live).toContain("Mumbai Mariners");
-    expect(live).toContain("Delhi Falcons");
+    expect(live).toContain("India");
+    expect(live).toContain("Australia");
     expect(live).toContain("Target 5");
     expect(live).toContain("Need 3 runs in 119 balls");
     expect(live).toContain("RRR 0.15");

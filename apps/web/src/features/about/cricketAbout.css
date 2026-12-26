@@ -77,9 +77,6 @@
 .sample-pair { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px 8px; }
 .sample-pair strong { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
 .sample-pair > span { font-size: 9px; color: var(--color-muted); }
-.team-initials { display: block; width: fit-content; padding: 2px 5px; font-size: 9px; letter-spacing: .08em; border-radius: 2px; }
-.team-initials--india { background: #e3eef9; color: #184570; }
-.team-initials--australia { background: #f9efbd; color: #645219; }
 .sample-venue { font-size: 9px; color: var(--color-muted); line-height: 1.5; }
 .sample-schedule-note { font-size: 10px; color: var(--color-muted); line-height: 1.5; padding: 12px 16px; }
 .about-join { background: white; text-align: center; padding: 20px 16px 12px; }

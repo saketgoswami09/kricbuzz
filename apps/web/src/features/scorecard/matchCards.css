@@ -17,7 +17,34 @@
 .live-teams > div { min-width: 0; padding-right: 20px; }
 .live-teams > div + div { border-left: 1px solid #4a575c; padding-left: 22px; padding-right: 0; }
 .team-heading { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
-.team-heading img { flex-shrink: 0; width: 26px; height: 26px; object-fit: contain; }
+.country-flag { width: 26px; height: auto; flex-shrink: 0; border-radius: 3px; box-shadow: 0 0 0 1px #82929738; }
+.team-heading .country-flag { width: 32px; }
+.run-chart { min-width: 0; padding: 0 4px 14px; color: #c7d3d9; font-size: 11px; font-variant-numeric: tabular-nums; }
+.run-chart [data-side="0"] { color: #69baff; }
+.run-chart [data-side="1"] { color: #ffda54; }
+.run-chart figcaption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 7px; }
+.run-chart strong { color: white; font-size: 13px; }
+.run-chart small { font-size: 11px; }
+.run-plot { position: relative; height: 66px; margin: 14px 4px 22px 28px; }
+.run-plot svg { width: 100%; height: 100%; overflow: visible; }
+.run-tick { position: absolute; right: calc(100% + 8px); transform: translateY(-50%); }
+.run-plot i { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+  transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--color-charcoal); }
+.over-axis { display: flex; justify-content: space-between; margin-top: 4px; }
+.over-axis, .run-tick { font-size: 10px; }
+.run-key { display: flex; justify-content: center; gap: 16px; font-weight: 600; }
+.run-key span::before { content: ""; display: inline-block; width: 14px; height: 2px; margin: 0 5px 3px 0; background: currentColor; }
+@media (width >= 48rem) {
+  .pinned-match:has(.run-chart) { display: grid; grid-template-columns: 1.5fr 1fr; column-gap: 22px; }
+  .pinned-match .fixture-meta, .pinned-match .score-footer { grid-column: 1 / -1; }
+  .pinned-match .live-teams { align-self: center; }
+  .run-chart { border-left: 1px solid #4a575c; padding: 0 4px 0 22px; margin-bottom: 16px; }
+}
+@media (width < 48rem) {
+  .pinned-match:has(.run-chart) .live-teams { padding-bottom: 14px; }
+  .run-chart { border-top: 1px solid #4a575c; padding-top: 10px; }
+  .run-plot { height: 54px; }
+}
 .team-score { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; }
 .team-score strong { font-size: 40px; line-height: 1.15; }
 .team-score span { font-size: 12px; color: #d1dadd; }
@@ -77,7 +104,7 @@
   .live-teams > div { padding-right: 10px; }
   .live-teams > div + div { padding-left: 14px; }
   .team-heading { font-size: 13px; align-items: start; }
-  .team-heading img { width: 22px; height: 22px; }
+  .team-heading .country-flag { width: 24px; }
   .team-score { gap: 4px; }
   .team-score strong { font-size: 32px; }
   .team-score span { width: 100%; }

@@ -1,15 +1,13 @@
 import { useState } from "react";
 import { CalendarDays, MessageCircle, Radio, Trophy, ArrowRight } from "lucide-react";
 import { sampleStories, type SampleStory } from "./sampleStories";
+import { CountryFlag } from "../scorecard/CountryFlag";
+import { sampleFixtures } from "../scorecard/sampleFixtures";
 import { StoryCard } from "./StoryCard";
 import { StoryDialog } from "./StoryDialog";
 import "./cricketAbout.css";
 
-const fixtures = [
-  { format: "1st ODI", venue: "Bengaluru" },
-  { format: "1st T20", venue: "Mumbai" },
-  { format: "2nd T20", venue: "Chennai" }
-];
+const fixtures = sampleFixtures.filter(fixture => fixture.kind === "upcoming");
 
 export function CricketAbout({ signedIn, login, openChat, openPredictions }: {
   signedIn: boolean; login: () => void; openChat: () => void; openPredictions: () => void;
@@ -49,8 +47,12 @@ export function CricketAbout({ signedIn, login, openChat, openPredictions }: {
           <h3 id="sample-schedule-title"><CalendarDays size={16} aria-hidden="true" />Sample fixtures</h3>
           {fixtures.map(fixture => <div className="sample-schedule-row" key={fixture.format}>
             <p className="sample-format">{fixture.format}<span>Preview</span></p>
-            <div className="sample-pair"><strong><span className="team-initials team-initials--india">IND</span>India</strong><span>vs</span><strong><span className="team-initials team-initials--australia">AUS</span>Australia</strong></div>
-            <p className="sample-venue">{fixture.venue} · Date to be confirmed</p>
+            <div className="sample-pair">
+              <strong><CountryFlag team={fixture.teams[0]} />{fixture.teams[0]}</strong>
+              <span>vs</span>
+              <strong><CountryFlag team={fixture.teams[1]} />{fixture.teams[1]}</strong>
+            </div>
+            <p className="sample-venue">{fixture.venue} · {fixture.date} · {fixture.time}</p>
           </div>)}
           <p className="sample-schedule-note">Illustrative schedule, not live fixtures.</p>
         </section>

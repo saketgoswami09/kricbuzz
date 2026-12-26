@@ -40,16 +40,18 @@ function click(label: string) {
   act(() => button.click());
 }
 
-it("places the India/Australia sample editorial after live features and keeps real teams intact", () => {
+it("shows the international sample schedule separately from the live match", () => {
   const html = renderToStaticMarkup(<MatchCentre retry={() => {}} state={{ connection: "live", balls: [], chat: [], leaderboard: [] }} />);
   expect(html.indexOf('id="cricket-about-title"')).toBeGreaterThan(html.indexOf('id="ask-title"'));
   expect(html).toContain("About Krikbuzz Live");
   expect(html).toContain("India vs Australia");
   expect(html).toContain("Sample editorial");
   expect(html).toContain("Sample fixtures");
-  expect(html).toContain("Mumbai Mariners");
-  expect(html).toContain("Delhi Falcons");
-  expect(html).not.toMatch(/Bangladesh|Pakistan|Babar|Lorem ipsum/);
+  const schedule = html.split('id="sample-schedule-title"')[1];
+  expect(schedule).toContain("Pakistan");
+  expect(schedule).toContain("New Zealand");
+  expect(schedule.match(/data-flag="IND"/g)).toHaveLength(3);
+  expect(html).not.toMatch(/Mumbai Mariners|Delhi Falcons|Lorem ipsum/);
 });
 
 it("uses a supplied photo for its story and keeps the other illustrations available", () => {

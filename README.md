@@ -2,6 +2,67 @@
 
 Krikbuzz Live is a real-time cricket match centre with a continuously looping T20 demo.
 
+[Watch the live demo](https://krikbuzzlive.up.railway.app/) · [Architecture](ARCHITECTURE.md) · [API contract](AGENTS.md#api-contract) · [Delivery measurements](EVALUATION_READINESS.md#live-realtime-evidence)
+
+## Local setup
+
+Use Node.js 26.13.1, npm and Docker Compose. From the repository root with
+the default local service settings, run
+
+```sh
+npm ci
+docker compose up -d --wait postgres redis
+npm run db:migrate
+```
+
+Migrations create the `demo` match. See [`.env.example`](.env.example) for
+the defaults. For Groq, copy the template to a new root `.env` and fill in
+`LLM_API_KEY` privately. Only LLM variables load from that file. Set any
+database, Redis or port overrides in the process environment.
+
+Start each command in a separate terminal from the root.
+
+1. `npm run dev:server` serves [health](http://localhost:3000/api/health).
+2. `npm run simulate` keeps the demo running. Leave this terminal open.
+3. `npm run dev` prints the Vite URL, usually http://localhost:5173.
+   Vite proxies HTTP and WebSocket requests to port 3000.
+
+## Test logins
+
+Guests can watch and use **Ask match** immediately. There are no seeded
+accounts. For a local test, choose **Sign up** for each account below,
+choose separate passwords of at least eight characters, then log in with
+the same email and password. Use fresh addresses on the public demo.
+
+| Local account | Setup | Expected result |
+| --- | --- | --- |
+| Fan · `fan@example.test` | Sign up as Test Fan | Can chat and predict. Simulation returns 403. |
+| Admin · `admin@example.test` | Sign up as Test Admin, [promote locally](#provision-an-admin) using the returned ID, then log in again | Can POST to `/api/matches/demo/simulate`. Chat and prediction writes return 403. |
+
+Keep admin credentials private. Use the signup API below to get the ID
+directly when provisioning the admin.
+
+## Feature status
+
+| Area | Status and limits |
+| --- | --- |
+| M1 · Auth | Signup, login, expiring Bearer sessions and server-side roles implemented. |
+| M2–M3 · Live match | Persisted balls, legal-ball scoring, live WebSockets and ordered replay implemented. The linked 50-client test is a sample from one location. |
+| M4 · Predictions | First delivery locks the over. Completed overs score 10, 3 or 0 points on the leaderboard. |
+| M5 · Chat | Live match chat, Redis rate limiting and Groq moderation implemented. Local filtering alone can miss abuse during provider outages. |
+| M6 · Commentary and Ask | Each ball schedules a line. The simulator reuses AI wording choices by outcome. Ask supports a limited set of current-innings questions. |
+| M7 · UI | Responsive match centre with keyboard support. Full screen-reader and mobile coverage remains unverified. |
+| Optional | G1 supports two servers via Redis. G2 innings summaries, wicket push alerts, offline scorecards and voice questions are outside this release. |
+
+## AI usage log
+
+| Use | Inputs and checks |
+| --- | --- |
+| Commentary · `commentary` | Groq selects from verified lines. The writer fills each line from the committed delivery and falls back to a local line on failure. |
+| Ask · `answerQuestion` | The server queries PostgreSQL first. It accepts only exact candidate answers and refuses unsupported questions before calling Groq. |
+| Chat · `moderateChat` | A local filter runs first. Groq classifies remaining text as allow or block. Only approved messages are saved. |
+| 26 Dec 2026 · Codex submission review | Compared server routes with the brief, checked Git history and the live demo in a clean Chrome session, and drafted the setup and architecture notes. |
+
 | Workspace | Intended stack |
 | --- | --- |
 | `apps/server` | Node.js, TypeScript, Express, native `ws`, PostgreSQL with Drizzle, Redis, Vitest, Supertest |

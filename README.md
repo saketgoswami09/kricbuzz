@@ -2,8 +2,6 @@
 
 Krikbuzz Live is a real-time cricket match centre with a continuously looping T20 demo.
 
-For Railway deployment, start with [Step 1: local preparation](DEPLOYMENT.md).
-
 | Workspace | Intended stack |
 | --- | --- |
 | `apps/server` | Node.js, TypeScript, Express, native `ws`, PostgreSQL with Drizzle, Redis, Vitest, Supertest |
@@ -393,9 +391,8 @@ or a connection or publication error.
 
 The printed JSON trace path is in the OS temporary directory. Each entry in
 `clients` holds one client's ordered sequence numbers and receive times.
-Times are milliseconds relative to `timeOrigin`. See
-[measured local results](PROJECT_CHECKLIST.md#local-websocket-delivery)
-for the scope of the test. Loopback timings exclude WAN and browser delays.
+Times are milliseconds relative to `timeOrigin`. Loopback timings exclude
+WAN and browser delays.
 
 ### Two-server WebSocket delivery test
 
@@ -410,8 +407,7 @@ missed balls 7–8 while offline and reconnected to B with `since=6`. It receive
 7–8 in order before 9–10 arrived live. Each run recorded 498 live receipts and
 two replays, with zero late, missing, duplicate or reordered balls. Live p95
 and maximum were 4.60 and 4.90 ms in run 1 and 14.26 and 16.01 ms in run 2.
-The trace records the port for every receipt. See the
-[per-server measurements](PROJECT_CHECKLIST.md#two-server-websocket-delivery).
+The trace records the port for every receipt.
 
 ### Integration tests
 

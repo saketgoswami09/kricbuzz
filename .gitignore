@@ -23,8 +23,13 @@ coverage/
 *.dump
 *.backup
 
-# Logs and internal evaluation notes
+# Logs
 *.log
+
+# Local project notes
+/DEPLOYMENT.md
+/NEON_SETUP.md
+/PROJECT_CHECKLIST.md
 /EVALUATION_READINESS.md
 
 # Operating system metadata
